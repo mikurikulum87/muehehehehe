@@ -1167,12 +1167,17 @@
               <span class="text-slate-300">Selisih Murni (Max - Min):</span>
               <strong class="${rawSpread > cfg.maxSpread ? 'text-rose-400' : 'text-emerald-400'}">${rawSpread} poin</strong>
             </div>
+            <div class="flex items-center justify-between pt-1.5 mt-1.5 border-t border-slate-700/80">
+              <span class="text-emerald-300 font-bold">Nilai Akhir Murni (${formulaShort}):</span>
+              <strong class="text-emerald-400 text-xs font-extrabold">${rawFinal}</strong>
+            </div>
           </div>
         `;
 
         tooltip.classList.remove('hidden');
         this.moveRawTooltip(event);
       },
+
 
       moveRawTooltip(event) {
         const tooltip = document.getElementById('raw-score-tooltip');
