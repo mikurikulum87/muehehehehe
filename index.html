@@ -510,6 +510,9 @@
           <span class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700">
             ⚠ Jomplang: <span id="stat-jomplang">0</span>
           </span>
+          <span class="px-2.5 py-1 rounded-lg bg-cyan-50/80 border border-cyan-200/80 text-cyan-800" title="Seluruh pekerjaan Anda otomatis tersimpan di browser perangkat ini sampai tombol Mulai Mapel Baru diklik">
+            💾 Tersimpan otomatis
+          </span>
           <span id="stat-deskripsi-ok" class="hidden">100% Selaras</span>
         </div>
 
@@ -686,6 +689,7 @@
     // =========================================================================
     const RaporApp = {
       STORAGE_KEY: 'penyesuai_rapor_settings_v1',
+      WORKSPACE_KEY: 'penyesuai_rapor_workspace_v1',
       configCollapsed: false,
       activeTab: 'upload',
       isSampleData: true,
@@ -706,13 +710,71 @@
 
       init() {
         this.loadSettings();
+        const hasSavedWorkspace = this.loadWorkspace();
         this.syncWeightInputsState();
         this.renderDynamicTpInputs();
-        this.students.forEach(s => {
-          s.deskripsi = this.buildAlignedDescription(s);
-        });
+        if (!hasSavedWorkspace) {
+          this.students.forEach(s => {
+            s.deskripsi = this.buildAlignedDescription(s);
+          });
+        }
         this.updateFormulaBadge();
         this.render();
+      },
+
+      saveWorkspace() {
+        try {
+          const mapelVal = document.getElementById('cfg-mapel')?.value ?? '';
+          const kelasVal = document.getElementById('cfg-kelas')?.value ?? '';
+          const statusHarianHtml = document.getElementById('status-upload-harian')?.innerHTML ?? '';
+          const statusSasHtml = document.getElementById('status-upload-sas')?.innerHTML ?? '';
+
+          const payload = {
+            isSampleData: this.isSampleData,
+            mapel: mapelVal,
+            kelas: kelasVal,
+            dailyColumns: this.dailyColumns,
+            tpDescriptions: this.tpDescriptions,
+            students: this.students,
+            statusHarianHtml,
+            statusSasHtml
+          };
+          localStorage.setItem(this.WORKSPACE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Abaikan jika penyimpanan browser penuh/dibatasi
+        }
+      },
+
+      loadWorkspace() {
+        try {
+          const raw = localStorage.getItem(this.WORKSPACE_KEY);
+          if (!raw) return false;
+          const ws = JSON.parse(raw);
+          if (!ws || typeof ws !== 'object' || !Array.isArray(ws.students)) return false;
+
+          this.isSampleData = Boolean(ws.isSampleData);
+          if (Array.isArray(ws.dailyColumns) && ws.dailyColumns.length > 0) {
+            this.dailyColumns = ws.dailyColumns;
+          }
+          if (Array.isArray(ws.tpDescriptions)) {
+            this.tpDescriptions = ws.tpDescriptions;
+          }
+          this.students = ws.students;
+
+          const mapelEl = document.getElementById('cfg-mapel');
+          const kelasEl = document.getElementById('cfg-kelas');
+          if (mapelEl && ws.mapel !== undefined) mapelEl.value = ws.mapel;
+          if (kelasEl && ws.kelas !== undefined) kelasEl.value = ws.kelas;
+
+          const statusHarianEl = document.getElementById('status-upload-harian');
+          const statusSasEl = document.getElementById('status-upload-sas');
+          if (statusHarianEl && ws.statusHarianHtml) statusHarianEl.innerHTML = ws.statusHarianHtml;
+          if (statusSasEl && ws.statusSasHtml) statusSasEl.innerHTML = ws.statusSasHtml;
+
+          return true;
+        } catch (err) {
+          return false;
+        }
       },
 
       saveSettings() {
@@ -1480,9 +1542,10 @@
       // =======================================================================
       // HANDLER INTERAKSI TABEL
       // =======================================================================
-      onNameChange(idx, value) {
+       onNameChange(idx, value) {
         if (!this.students[idx]) return;
         this.students[idx].nama = value;
+        this.saveWorkspace();
       },
 
       onTargetChange(idx, rawValue) {
@@ -1530,6 +1593,7 @@
         if (!student) return;
         student.deskripsi = value;
         student.customDesc = true;
+        this.saveWorkspace();
       },
 
       resetRowDescription(idx) {
@@ -1901,11 +1965,12 @@
           headerBadge.textContent = `${cfg.mapel || 'Mapel Baru'} • Kelas ${cfg.kelas || '-'}`;
         }
 
-        document.getElementById('stat-total-siswa').textContent = `${totalSiswa} Siswa (${this.dailyColumns.length} Kolom)`;
+       document.getElementById('stat-total-siswa').textContent = `${totalSiswa} Siswa (${this.dailyColumns.length} Kolom)`;
         document.getElementById('stat-rata-kelas').textContent = `Rata-rata: ${avgKelas}`;
         document.getElementById('stat-seimbang').textContent = `${balancedCount}`;
         document.getElementById('stat-jomplang').textContent = `${jomplangCount}`;
         document.getElementById('stat-deskripsi-ok').textContent = totalSiswa > 0 ? '100% Selaras' : '-';
+        this.saveWorkspace();
       },
 
       // =======================================================================
@@ -2216,8 +2281,10 @@
             if (statusEl) {
               statusEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ ${this.escapeHtml(file.name)}</span> (${this.students.length} siswa • ${this.dailyColumns.length} kolom)`;
             }
+            this.saveWorkspace();
 
             const cfgNow = this.getConfig();
+
             const avgRawStr = countAllRawDaily > 0 ? (sumAllRawDaily / countAllRawDaily).toFixed(1) : '0';
             UploadPopupUI.show({
               type: 'harian',
@@ -2392,6 +2459,7 @@
             if (statusEl) {
               statusEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ ${this.escapeHtml(file.name)}</span> (${matchedCount} siswa cocok${addedCount > 0 ? `, +${addedCount} baru` : ''})`;
             }
+            this.saveWorkspace();
 
             const cfgNow = this.getConfig();
             UploadPopupUI.show({
