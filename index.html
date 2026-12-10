@@ -893,7 +893,7 @@
         this.onConfigChange();
       },
 
-       updateFormulaBadge() {
+      updateFormulaBadge() {
         const cfg = this.getConfig();
         const badge = document.getElementById('formula-preview-badge');
         if (badge) {
@@ -932,7 +932,6 @@
       },
 
       onConfigChange() {
-
         this.saveSettings();
         this.updateFormulaBadge();
         this.students.forEach(s => {
@@ -1269,6 +1268,14 @@
         };
       },
 
+      getTierBoundsForScore(score, kktpRaw) {
+        const iv = this.getKktpIntervals(kktpRaw);
+        if (score >= iv.sangatBaik.min) return { ...iv.sangatBaik };
+        if (score >= iv.baik.min) return { ...iv.baik };
+        if (score >= iv.cukup.min) return { ...iv.cukup };
+        return { ...iv.belum };
+      },
+
       getGradeTier(finalScore) {
         const { kktp } = this.getConfig();
         const iv = this.getKktpIntervals(kktp);
@@ -1303,9 +1310,12 @@
           : 0;
         const isJomplang = spread > cfg.maxSpread || maxDiffFromRapor > maxAllowedDeviation;
 
-        const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined;
+        const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined && !Number.isNaN(Number(student.targetRapor));
         const targetNum = hasTarget ? Number(student.targetRapor) : finalScore;
         const hasBelowKktp = (finalScore >= cfg.kktp || targetNum >= cfg.kktp) && minVal < cfg.kktp;
+
+        const targetTierBounds = this.getTierBoundsForScore(targetNum, cfg.kktp);
+        const isAboveTargetTier = hasTarget && maxVal > targetTierBounds.max;
 
         return {
           minVal,
@@ -1315,15 +1325,17 @@
           hasSas,
           maxAllowedDeviation,
           isJomplang,
-          hasBelowKktp
+          hasBelowKktp,
+          isAboveTargetTier,
+          targetTierBounds
         };
       },
 
       /**
-       * Algoritma Pembuat Variasi Nilai Anti-Jomplang & Anti-Bawah-KKM (N Kolom + SAS):
-       * - Apabila Target Rapor >= KKTP/KKM, batas bawah nilai otomatis dikunci minimal >= KKTP
-       *   sehingga nilai terendah pun tetap tuntas dan deskripsi Rapor Digital tidak memunculkan
-       *   predikat "Belum Tercapai".
+       * Algoritma Pembuat Variasi Nilai Anti-Jomplang & Terkunci pada Interval Predikat Target:
+       * - Nilai yang dibangkitkan dikunci ketat berada di dalam rentang predikat Target Rapor
+       *   (misalnya Target 88 pada KKTP 70 berada di interval Baik 80–89, sehingga tidak ada satu
+       *   pun nilai harian/SAS yang melompat menjadi 90+ / Sangat Baik, maupun turun di bawah 80).
        */
       generateBalancedScores(targetRaw, includeSas = true) {
         const cfg = this.getConfig();
@@ -1333,11 +1345,10 @@
         const halfLow = Math.floor(maxSpread / 2);
         const halfHigh = Math.ceil(maxSpread / 2);
 
-        // Kunci batas bawah minimal = KKTP apabila target rapor >= KKTP
-        const lowBound = target >= cfg.kktp
-          ? Math.max(cfg.kktp, target - halfLow)
-          : Math.max(0, target - halfLow);
-        const highBound = Math.min(100, target + halfHigh);
+        // Kunci batas bawah & atas agar tetap berada di dalam interval predikat yang sama dengan Target Rapor
+        const tierBounds = this.getTierBoundsForScore(target, cfg.kktp);
+        const lowBound = Math.max(tierBounds.min, target - halfLow);
+        const highBound = Math.min(tierBounds.max, target + halfHigh);
 
         const wave = [1, -2, 2, -1, 1, -1, 2, -2];
         const shift = Math.floor(Math.random() * wave.length);
@@ -1360,7 +1371,7 @@
           sas = Math.min(highBound, Math.max(lowBound, target + sasOffset));
         }
 
-        for (let iter = 0; iter < 30; iter++) {
+        for (let iter = 0; iter < 36; iter++) {
           const currentFinal = Math.round(this.computeFinalScore({ dailyScores, sas }));
           if (currentFinal === target) break;
 
@@ -1406,6 +1417,8 @@
         const cfg = this.getConfig();
         const iv = this.getKktpIntervals(cfg.kktp);
         const finalScore = this.computeFinalScore(student);
+        const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined && !Number.isNaN(Number(student.targetRapor));
+        const referenceScore = hasTarget ? Number(student.targetRapor) : finalScore;
         const scores = (student.dailyScores || []).map(v => Number(v) || 0);
 
         let maxIdx = 0;
@@ -1419,7 +1432,6 @@
           minIdx = scores.length - 1;
         }
 
-        const maxScore = scores[maxIdx] ?? finalScore;
         const minScore = scores[minIdx] ?? finalScore;
         const materiTertinggi = (this.tpDescriptions[maxIdx] || `kompetensi pada ${this.dailyColumns[maxIdx] || 'materi utama'}`).trim();
         const materiTerendah = (this.tpDescriptions[minIdx] || `kompetensi pada ${this.dailyColumns[minIdx] || 'materi lanjutan'}`).trim();
@@ -1432,7 +1444,7 @@
         };
 
         if (scores.length <= 1) {
-          return `${getHighestPhrase(maxScore)}.`;
+          return `${getHighestPhrase(referenceScore)}.`;
         }
 
         // Jika nilai akhir di bawah KKTP
@@ -1442,19 +1454,19 @@
 
         // Jika nilai akhir >= KKTP tetapi masih ada komponen nilai terendah di bawah KKTP
         if (minScore < cfg.kktp) {
-          return `${getHighestPhrase(maxScore)}, namun perlu bimbingan dan pendampingan dalam ${materiTerendah}.`;
+          return `${getHighestPhrase(referenceScore)}, namun perlu bimbingan dan pendampingan dalam ${materiTerendah}.`;
         }
 
-        // Seluruh nilai >= KKTP: narasi TP tertinggi + TP terendah tetap positif & selaras dengan predikat
-        if (minScore >= iv.sangatBaik.min) {
-          return `${getHighestPhrase(maxScore)}, serta perlu mempertahankan ketelitian dan konsistensi dalam ${materiTerendah}.`;
+        // Seluruh nilai >= KKTP: predikat narasi selalu mengikuti Target Rapor / Nilai Akhir
+        if (referenceScore >= iv.sangatBaik.min) {
+          return `${getHighestPhrase(referenceScore)}, serta perlu mempertahankan ketelitian dan konsistensi dalam ${materiTerendah}.`;
         }
 
-        if (minScore >= iv.baik.min) {
-          return `${getHighestPhrase(maxScore)}, dan perlu terus mengoptimalkan pemahaman dalam ${materiTerendah}.`;
+        if (referenceScore >= iv.baik.min) {
+          return `${getHighestPhrase(referenceScore)}, dan perlu terus mengoptimalkan pemahaman dalam ${materiTerendah}.`;
         }
 
-        return `${getHighestPhrase(maxScore)}, serta perlu peningkatan latihan mandiri dalam ${materiTerendah}.`;
+        return `${getHighestPhrase(referenceScore)}, serta perlu peningkatan latihan mandiri dalam ${materiTerendah}.`;
       },
 
       // =======================================================================
@@ -1711,8 +1723,8 @@
             const balance = this.analyzeBalance(student);
             const tier = this.getGradeTier(balance.finalScore);
 
-                        totalFinal += balance.finalScore;
-            if (balance.isJomplang || balance.hasBelowKktp) {
+            totalFinal += balance.finalScore;
+            if (balance.isJomplang || balance.hasBelowKktp || balance.isAboveTargetTier) {
               jomplangCount++;
             } else {
               balancedCount++;
@@ -1722,6 +1734,7 @@
               if (val === null || val === undefined || val === '') return false;
               const num = Number(val);
               if (balance.hasBelowKktp && num < cfg.kktp) return true;
+              if (balance.isAboveTargetTier && num > balance.targetTierBounds.max) return true;
               if (!balance.isJomplang) return false;
               return Math.abs(num - balance.finalScore) > balance.maxAllowedDeviation ||
                 num === balance.maxVal ||
@@ -1736,9 +1749,13 @@
                 ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200" title="Terdapat nilai di bawah KKTP (${cfg.kktp}) sehingga deskripsi nilai terendah Rapor Digital akan tertulis Belum Tercapai">
                      Ada Nilai &lt; ${cfg.kktp}
                    </span>`
-                : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Selisih tertinggi-terendah: ${balance.spread} poin & semua nilai >= KKTP (${cfg.kktp})">
-                     Seimbang (Selisih ${balance.spread})
-                   </span>`;
+                : balance.isAboveTargetTier
+                  ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200" title="Ada nilai yang melewati batas atas predikat ${balance.targetTierBounds.label} (${balance.targetTierBounds.max})">
+                       Melewati Batas ${balance.targetTierBounds.label} (${balance.targetTierBounds.max})
+                     </span>`
+                  : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Selisih tertinggi-terendah: ${balance.spread} poin & berada dalam rentang predikat yang tepat">
+                       Seimbang (Selisih ${balance.spread})
+                     </span>`;
 
             const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined;
 
@@ -2481,14 +2498,19 @@
             'Rata-rata Harian': avgDaily,
             'SAS': s.sas !== null && s.sas !== undefined ? s.sas : '-',
             'Nilai Akhir': balance.finalScore,
-        'Predikat': `${tier.code} (${tier.label})`,
+            'Predikat': `${tier.code} (${tier.label})`,
             'Selisih Max-Min': balance.spread,
-            'Status Nilai': balance.isJomplang ? 'Jomplang' : (balance.hasBelowKktp ? `Ada Nilai < ${this.getConfig().kktp}` : 'Seimbang'),
+            'Status Nilai': balance.isJomplang
+              ? 'Jomplang'
+              : (balance.hasBelowKktp
+                ? `Ada Nilai < ${this.getConfig().kktp}`
+                : (balance.isAboveTargetTier
+                  ? `Melewati Batas ${balance.targetTierBounds.label} (${balance.targetTierBounds.max})`
+                  : 'Seimbang')),
             'Deskripsi Capaian Kompetensi Rapor': s.deskripsi
           };
         });
       },
-
 
       downloadExcel() {
         if (typeof XLSX === 'undefined') {
