@@ -2318,13 +2318,13 @@
           ['KELAS / ROMBEL', `: ${cfg.kelas}`],
           ['KKTP', `: ${cfg.kktp}`],
           [],
-          ['No.', 'NISN', 'Nama Siswa', 'L/P', ...this.dailyColumns]
+          ['No.', 'NISN', 'Nama Siswa', ...this.dailyColumns]
         ];
 
         const sampleRows = [
-          [1, '0124169768', 'ABIZAR AL GIFARI', 'L', ...this.dailyColumns.map((_, i) => 85 + (i % 4))],
-          [2, '0121942654', 'AHMAD RIFALDY', 'L', ...this.dailyColumns.map((_, i) => 80 + (i % 3))],
-          [3, '0128391042', 'AIRA ADELIA', 'P', ...this.dailyColumns.map((_, i) => 88 + (i % 3))]
+          [1, '0124169768', 'ABIZAR AL GIFARI', ...this.dailyColumns.map((_, i) => 85 + (i % 4))],
+          [2, '0121942654', 'AHMAD RIFALDY', ...this.dailyColumns.map((_, i) => 80 + (i % 3))],
+          [3, '0128391042', 'AIRA ADELIA', ...this.dailyColumns.map((_, i) => 88 + (i % 3))]
         ];
 
         const ws = XLSX.utils.aoa_to_sheet([...headerMeta, ...sampleRows]);
@@ -2332,7 +2332,6 @@
           { wch: 5 },
           { wch: 15 },
           { wch: 28 },
-          { wch: 6 },
           ...this.dailyColumns.map(() => ({ wch: 10 }))
         ];
 
@@ -2353,19 +2352,19 @@
           ['MATA PELAJARAN', `: ${cfg.mapel}`],
           ['KELAS / ROMBEL', `: ${cfg.kelas}`],
           [],
-          ['No.', 'NISN', 'Nama Siswa', 'L/P', 'SAS']
+          ['No.', 'NISN', 'Nama Siswa', 'SAS']
         ];
 
         const rowsSource = this.students.length > 0
-          ? this.students.map((s, i) => [i + 1, s.nisn || '', s.nama, s.gender || '', s.sas ?? 85])
+          ? this.students.map((s, i) => [i + 1, s.nisn || '', s.nama, s.sas ?? 85])
           : [
-              [1, '0124169768', 'ABIZAR AL GIFARI', 'L', 90],
-              [2, '0121942654', 'AHMAD RIFALDY', 'L', 82],
-              [3, '0128391042', 'AIRA ADELIA', 'P', 88]
+              [1, '0124169768', 'ABIZAR AL GIFARI', 90],
+              [2, '0121942654', 'AHMAD RIFALDY', 82],
+              [3, '0128391042', 'AIRA ADELIA', 88]
             ];
 
         const ws = XLSX.utils.aoa_to_sheet([...headerMeta, ...rowsSource]);
-        ws['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 28 }, { wch: 6 }, { wch: 10 }];
+        ws['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 28 }, { wch: 10 }];
 
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Nilai_SAS');
