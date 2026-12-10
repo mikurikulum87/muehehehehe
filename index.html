@@ -1276,6 +1276,14 @@
         return { ...iv.belum };
       },
 
+      getTierBoundsForScore(score, kktpRaw) {
+        const iv = this.getKktpIntervals(kktpRaw);
+        if (score >= iv.sangatBaik.min) return { ...iv.sangatBaik };
+        if (score >= iv.baik.min) return { ...iv.baik };
+        if (score >= iv.cukup.min) return { ...iv.cukup };
+        return { ...iv.belum };
+      },
+
       getGradeTier(finalScore) {
         const { kktp } = this.getConfig();
         const iv = this.getKktpIntervals(kktp);
@@ -2498,7 +2506,7 @@
             'Rata-rata Harian': avgDaily,
             'SAS': s.sas !== null && s.sas !== undefined ? s.sas : '-',
             'Nilai Akhir': balance.finalScore,
-            'Predikat': `${tier.code} (${tier.label})`,
+            'Predikat': `${tier.code} (${tier.label})`,'Predikat': `${tier.code} (${tier.label})`,
             'Selisih Max-Min': balance.spread,
             'Status Nilai': balance.isJomplang
               ? 'Jomplang'
