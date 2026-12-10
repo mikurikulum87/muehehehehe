@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penyesuai Nilai &amp; Deskripsi Rapor — Dinamis, Anti-Jomplang &amp; Selaras</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (XLSX) untuk Import & Download File Excel (.xlsx) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .header-gradient {
+      background: linear-gradient(135deg, #0f4c5c 0%, #115e73 55%, #0e7490 100%);
+    }
+
+    .card-surface {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.8125rem;
+      color: #0f172a;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.65rem;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+
+    .form-input:focus {
+      border-color: #0e7490;
+      box-shadow: 0 0 0 3px rgba(14, 116, 144, 0.14);
+    }
+
+    .score-cell-input {
+      width: 3.1rem;
+      padding: 0.25rem 0.2rem;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.8125rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.45rem;
+      background-color: #ffffff;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+
+    .score-cell-input:focus {
+      border-color: #0e7490;
+      box-shadow: 0 0 0 2px rgba(14, 116, 144, 0.18);
+    }
+
+    .score-cell-input.is-jomplang {
+      border-color: #e11d48;
+      background-color: #fff1f2;
+      color: #be123c;
+    }
+
+    /* Hilangkan spinner angka bawaan browser agar tabel tetap rapi */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Animasi Pop-up Sukses Upload */
+    @keyframes popInBounce {
+      0% {
+        opacity: 0;
+        transform: scale(0.84) translateY(14px);
+      }
+      65% {
+        opacity: 1;
+        transform: scale(1.02) translateY(-2px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes checkDraw {
+      0% {
+        stroke-dashoffset: 36;
+      }
+      100% {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    @keyframes ringPulse {
+      0% {
+        transform: scale(0.92);
+        opacity: 0.75;
+      }
+      100% {
+        transform: scale(1.38);
+        opacity: 0;
+      }
+    }
+
+    .animate-popup-card {
+      animation: popInBounce 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-check-path {
+      stroke-dasharray: 36;
+      stroke-dashoffset: 36;
+      animation: checkDraw 0.45s ease-out 0.16s forwards;
+    }
+
+    .animate-ping-ring {
+      animation: ringPulse 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    /* Tampilan Cetak / PDF */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+      }
+      .card-surface {
+        box-shadow: none !important;
+        border: none !important;
+      }
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 11px !important;
+      }
+      th, td {
+        border: 1px solid #475569 !important;
+        padding: 5px 6px !important;
+      }
+      input.score-cell-input,
+      input.name-cell-input {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        width: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =====================================================================
+       TOAST NOTIFIKASI, MODAL KONFIRMASI & TOOLTIP NILAI MURNI (HOVER NAMA)
+       ===================================================================== -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <div id="custom-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-800 flex items-center justify-center shrink-0 font-extrabold text-lg">
+          !
+        </div>
+        <div class="flex-1">
+          <h3 id="modal-title" class="text-base font-extrabold text-slate-900">Konfirmasi</h3>
+          <p id="modal-message" class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed whitespace-pre-line"></p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button type="button" id="modal-cancel-btn" onclick="ModalUI.close()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+          Batal
+        </button>
+        <button type="button" id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-800 hover:bg-cyan-900 text-white transition cursor-pointer">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kartu Melayang Nilai Murni saat kursor diarahkan ke Nama Siswa -->
+  <div id="raw-score-tooltip" class="no-print hidden fixed z-50 pointer-events-none w-80 rounded-2xl bg-slate-900/95 text-white p-3.5 shadow-2xl border border-slate-700/90 backdrop-blur-sm text-xs">
+    <!-- Konten diisi dinamis saat hover pada sel Nama Siswa -->
+  </div>
+
+  <!-- Pop-up Animasi Berhasil Upload Nilai Harian / SAS -->
+  <div id="upload-success-popup" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onclick="if(event.target === this) UploadPopupUI.close()">
+    <div id="upload-popup-card" class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 text-center relative overflow-hidden">
+      <div id="upload-popup-top-bar" class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-cyan-600 via-emerald-500 to-cyan-600"></div>
+
+      <!-- Ikon Centang Animasi -->
+      <div class="relative mx-auto w-16 h-16 flex items-center justify-center mt-1">
+        <span id="upload-popup-ring" class="animate-ping-ring absolute inset-0 rounded-full bg-emerald-400/35"></span>
+        <div id="upload-popup-icon-bg" class="relative w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-inner">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path class="animate-check-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M5 13l4 4L19 7"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="mt-3.5">
+        <span id="upload-popup-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800">
+          Upload Berhasil
+        </span>
+        <h3 id="upload-popup-title" class="text-lg font-extrabold text-slate-900 mt-1.5">
+          Data Nilai Berhasil Dimuat!
+        </h3>
+        <p id="upload-popup-filename" class="text-xs font-semibold text-slate-500 mt-0.5 truncate px-2">
+          file.xlsx
+        </p>
+      </div>
+
+      <!-- Ringkasan Statistik Hasil Upload -->
+      <div id="upload-popup-stats" class="mt-4 grid grid-cols-3 gap-2 text-center">
+        <!-- Diisi dinamis -->
+      </div>
+
+      <!-- Panduan Langkah Berikutnya -->
+      <div id="upload-popup-hint" class="mt-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed">
+        <!-- Diisi dinamis -->
+      </div>
+
+      <div class="mt-5">
+        <button type="button" id="upload-popup-close-btn" onclick="UploadPopupUI.close()" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-cyan-800 hover:bg-cyan-900 text-white shadow-sm transition cursor-pointer">
+          Mengerti &amp; Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       HEADER APLIKASI RINGKAS & TOMBOL AKSI UTAMA
+       ===================================================================== -->
+  <header class="no-print header-gradient text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-white/95 text-cyan-900 flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight">Penyesuai Nilai &amp; Deskripsi Rapor</h1>
+            <span id="header-mapel-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/15 text-cyan-50 border border-white/20">
+              Matematika • Kelas VI.1
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Utama & Dropdown Export -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="RaporApp.resetForNewSubject()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/90 hover:bg-rose-500 text-white border border-rose-300/30 shadow-sm transition cursor-pointer" title="Bersihkan nilai, SAS, dan materi lama untuk memulai mata pelajaran baru">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+          <span>Mulai Mapel Baru</span>
+        </button>
+
+        <button type="button" onclick="RaporApp.downloadExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-900 shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          <span>Download Excel (.xlsx)</span>
+        </button>
+
+        <!-- Dropdown Opsi Export Lainnya -->
+        <div class="relative" id="export-dropdown-wrapper">
+          <button type="button" onclick="RaporApp.toggleExportMenu(event)" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer">
+            <span>Lainnya</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          <div id="export-dropdown-menu" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 py-1 z-40 text-xs font-bold">
+            <button type="button" onclick="RaporApp.closeExportMenu(); RaporApp.downloadCSV()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 transition cursor-pointer">
+              Download CSV (.csv)
+            </button>
+            <button type="button" onclick="RaporApp.closeExportMenu(); RaporApp.copyTableToClipboard()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 transition cursor-pointer">
+              Salin Tabel ke Clipboard
+            </button>
+            <button type="button" onclick="RaporApp.closeExportMenu(); window.print()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 border-t border-slate-100 transition cursor-pointer">
+              Cetak / Simpan PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       KONTEN UTAMA (TATA LETAK RINGKAS & MINIM SCROLL)
+       ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-3.5 space-y-3.5">
+
+    <!-- 1. DOCK KONTROL TERPADU (TAB: UPLOAD EXCEL | SKEMA BOBOT | MATERI TP) -->
+    <section class="no-print card-surface overflow-hidden">
+      <!-- Bar Navigasi Tab + Tombol Lipat Panel -->
+      <div class="px-3 sm:px-4 py-2 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="tab-btn-upload" onclick="RaporApp.switchTab('upload')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-cyan-800 text-white shadow-xs transition cursor-pointer">
+            1. Upload Excel (Harian &amp; SAS)
+          </button>
+          <button type="button" id="tab-btn-schema" onclick="RaporApp.switchTab('schema')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+            2. Skema Bobot &amp; Mapel
+          </button>
+          <button type="button" id="tab-btn-tp" onclick="RaporApp.switchTab('tp')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+            3. Materi TP (<span id="tp-count-label">4 Kolom</span>)
+          </button>
+        </div>
+
+        <button type="button" onclick="RaporApp.toggleConfigPanel()" id="btn-toggle-config" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+          Lipat Panel ▲
+        </button>
+      </div>
+
+      <!-- Isi Panel Tab -->
+      <div id="config-panel-body" class="p-3 sm:p-4">
+        <!-- TAB 1: UPLOAD TERPISAH NILAI HARIAN & NILAI SAS -->
+        <div id="tab-pane-upload" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <!-- Strip Upload Nilai Harian -->
+          <div class="p-3 rounded-xl bg-cyan-50/40 border border-cyan-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-cyan-800 text-white">HARIAN / TP</span>
+                <span class="text-xs font-extrabold text-slate-900 truncate">Excel Nilai Harian</span>
+                <button type="button" onclick="RaporApp.downloadHarianTemplate()" class="text-[11px] font-bold text-cyan-800 underline hover:text-cyan-950 cursor-pointer shrink-0">
+                  Template
+                </button>
+              </div>
+              <p id="status-upload-harian" class="text-[11px] text-slate-600 mt-1 truncate">
+                Data contoh aktif (kolom menyesuaikan Excel)
+              </p>
+            </div>
+            <button type="button" onclick="document.getElementById('excel-harian-input').click()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-cyan-800 hover:bg-cyan-900 text-white shadow-xs transition cursor-pointer shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              <span>Upload Harian</span>
+            </button>
+            <input type="file" id="excel-harian-input" accept=".xlsx,.xls,.csv" onchange="RaporApp.handleHarianUpload(event)" class="hidden" />
+          </div>
+
+          <!-- Strip Upload Nilai SAS -->
+          <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-500 text-slate-950">NILAI SAS</span>
+                <span class="text-xs font-extrabold text-slate-900 truncate">Excel Sumatif Akhir Semester</span>
+                <button type="button" onclick="RaporApp.downloadSasTemplate()" class="text-[11px] font-bold text-amber-900 underline hover:text-slate-950 cursor-pointer shrink-0">
+                  Template
+                </button>
+              </div>
+              <p id="status-upload-sas" class="text-[11px] text-slate-600 mt-1 truncate">
+                Otomatis cocokkan NISN / Nama Siswa
+              </p>
+            </div>
+            <button type="button" onclick="document.getElementById('excel-sas-input').click()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-xs transition cursor-pointer shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              <span>Upload SAS</span>
+            </button>
+            <input type="file" id="excel-sas-input" accept=".xlsx,.xls,.csv" onchange="RaporApp.handleSasUpload(event)" class="hidden" />
+          </div>
+        </div>
+
+        <!-- TAB 2: IDENTITAS MAPEL & KUSTOMISASI SKEMA PERHITUNGAN RAPOR -->
+        <div id="tab-pane-schema" class="hidden space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            <div class="col-span-2">
+              <label class="form-label">Mata Pelajaran</label>
+              <input type="text" id="cfg-mapel" value="Matematika" placeholder="Nama Mapel" oninput="RaporApp.onConfigChange()" class="form-input font-semibold py-1.5" />
+            </div>
+
+            <div>
+              <label class="form-label">Kelas</label>
+              <input type="text" id="cfg-kelas" value="VI.1" oninput="RaporApp.onConfigChange()" class="form-input py-1.5" />
+            </div>
+
+            <div>
+              <label class="form-label">KKTP</label>
+              <input type="number" id="cfg-kktp" min="50" max="95" value="70" oninput="RaporApp.onConfigChange()" class="form-input font-bold text-center py-1.5" />
+            </div>
+
+            <div>
+              <label class="form-label">Batas Selisih</label>
+              <select id="cfg-max-spread" onchange="RaporApp.onConfigChange()" class="form-input font-bold text-cyan-900 py-1.5">
+                <option value="3">Maks. 3 Poin</option>
+                <option value="5" selected>Maks. 5 Poin</option>
+                <option value="6">Maks. 6 Poin</option>
+                <option value="8">Maks. 8 Poin</option>
+                <option value="10">Maks. 10 Poin</option>
+              </select>
+            </div>
+
+            <div class="col-span-2 sm:col-span-2">
+              <label class="form-label">Metode Skema Rapor</label>
+              <select id="cfg-formula-mode" onchange="RaporApp.onFormulaModeChange()" class="form-input font-bold text-slate-900 py-1.5">
+                <option value="weighted" selected>Bobot Persentase Kustom (%)</option>
+                <option value="equal">Rata-rata Semua (Harian + SAS)</option>
+                <option value="two_to_one">Rumus 2 : 1 ((2×Harian + SAS) ÷ 3)</option>
+                <option value="daily_only">100% Rata-rata Harian (Tanpa SAS)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label">Pembulatan</label>
+              <select id="cfg-rounding" onchange="RaporApp.onConfigChange()" class="form-input font-semibold py-1.5">
+                <option value="round" selected>Bulat Standar</option>
+                <option value="ceil">Bulat ke Atas</option>
+                <option value="floor">Bulat ke Bawah</option>
+                <option value="decimal1">1 Desimal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-3">
+              <div id="weight-harian-wrap" class="flex items-center gap-1.5">
+                <label class="text-xs font-bold text-slate-700">Bobot Harian (%):</label>
+                <input type="number" id="cfg-weight-harian" min="0" max="100" step="5" value="60" oninput="RaporApp.onWeightInput('harian', this.value)" class="w-16 px-2 py-1 text-xs font-extrabold text-center text-cyan-900 border border-slate-300 rounded-lg outline-none focus:border-cyan-700" />
+              </div>
+              <div id="weight-sas-wrap" class="flex items-center gap-1.5">
+                <label class="text-xs font-bold text-slate-700">Bobot SAS (%):</label>
+                <input type="number" id="cfg-weight-sas" min="0" max="100" step="5" value="40" oninput="RaporApp.onWeightInput('sas', this.value)" class="w-16 px-2 py-1 text-xs font-extrabold text-center text-amber-900 border border-slate-300 rounded-lg outline-none focus:border-cyan-700" />
+              </div>
+            </div>
+            <span id="formula-preview-badge" class="px-2.5 py-1 rounded-lg bg-cyan-50 border border-cyan-200 text-[11px] font-bold text-cyan-900">
+              Rumus: (60% × Rata-rata Harian) + (40% × SAS)
+            </span>
+          </div>
+        </div>
+
+        <!-- TAB 3: RUMUSAN MATERI TIAP KOLOM PENILAIAN (DINAMIS) -->
+        <div id="tab-pane-tp" class="hidden space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-700">
+              Rumusan kompetensi tiap kolom (otomatis menyusun narasi Deskripsi Rapor):
+            </p>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="RaporApp.addAssessmentColumn()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 transition cursor-pointer">
+                + Tambah Kolom
+              </button>
+              <button type="button" onclick="RaporApp.removeLastAssessmentColumn()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                - Hapus Kolom
+              </button>
+            </div>
+          </div>
+          <div id="dynamic-tp-inputs" class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <!-- Input materi TP/LM dirender dinamis oleh JavaScript -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TABEL UTAMA PENILAIAN & DESKRIPSI RAPOR (TERMASUK BAR RINGKASAN & AKSI CEPAT) -->
+    <section class="card-surface overflow-hidden">
+      <!-- Kop Cetak (Muncul saat Print/PDF) -->
+      <div class="hidden print:block p-6 border-b-2 border-slate-800 text-center">
+        <h2 class="text-base font-extrabold uppercase">DAFTAR PENYESUAIAN NILAI PENILAIAN &amp; DESKRIPSI CAPAIAN KOMPETENSI RAPOR</h2>
+        <p id="print-subtitle" class="text-xs font-semibold mt-1">Mata Pelajaran: Matematika — Kelas VI.1</p>
+      </div>
+
+      <!-- Bar Ringkasan 1-Baris & Tombol Penyesuaian Cepat -->
+      <div class="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 no-print">
+        <!-- Ringkasan Statistik Padat -->
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">
+            <span id="stat-total-siswa">0 Siswa</span>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600">
+            <span id="stat-rata-kelas">Rata-rata: 0</span>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">
+            ✓ Seimbang: <span id="stat-seimbang">0</span>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700">
+            ⚠ Jomplang: <span id="stat-jomplang">0</span>
+          </span>
+          <span id="stat-deskripsi-ok" class="hidden">100% Selaras</span>
+        </div>
+
+        <!-- Tombol Penyesuaian Cepat -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="RaporApp.balanceAllStudents()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-cyan-800 hover:bg-cyan-900 text-white shadow-xs transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span>Sesuaikan Semua (Anti-Jomplang)</span>
+          </button>
+
+          <button type="button" onclick="RaporApp.syncTargetsFromCurrent()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition cursor-pointer" title="Jadikan Nilai Akhir hasil hitung saat ini sebagai Target Rapor seluruh siswa">
+            Nilai Akhir = Target
+          </button>
+
+          <button type="button" onclick="RaporApp.addStudentRow()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer">
+            + Siswa
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead id="students-thead">
+            <!-- Header tabel dinamis dirender oleh JavaScript -->
+          </thead>
+          <tbody id="students-tbody" class="divide-y divide-slate-200">
+            <!-- Baris siswa dirender oleh JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // UTILITAS UI (TOAST & MODAL KONFIRMASI TANPA ALERT/CONFIRM BROWSER)
+    // =========================================================================
+    const ToastUI = {
+      show(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const colors = {
+          success: 'bg-emerald-800 text-white border-emerald-700',
+          error: 'bg-rose-700 text-white border-rose-600',
+          warning: 'bg-amber-500 text-slate-950 border-amber-400',
+          info: 'bg-slate-900 text-white border-slate-700'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-bold transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3800);
+      }
+    };
+
+    const ModalUI = {
+      open({ title, message, confirmText = 'Ya, Lanjutkan', onConfirm }) {
+        const modal = document.getElementById('custom-modal');
+        document.getElementById('modal-title').textContent = title || 'Konfirmasi';
+        document.getElementById('modal-message').textContent = message || '';
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        confirmBtn.textContent = confirmText;
+        confirmBtn.onclick = () => {
+          this.close();
+          if (typeof onConfirm === 'function') onConfirm();
+        };
+        modal.classList.remove('hidden');
+      },
+      close() {
+        document.getElementById('custom-modal')?.classList.add('hidden');
+      }
+    };
+
+    const UploadPopupUI = {
+      show({ type = 'harian', fileName = '', mapel = '', kelas = '', studentCount = 0, colCount = 0, avgRaw = '0', sasMerged = false, nextStepText = '' }) {
+        const overlay = document.getElementById('upload-success-popup');
+        const card = document.getElementById('upload-popup-card');
+        if (!overlay || !card) return;
+
+        const isSas = type === 'sas';
+        const topBar = document.getElementById('upload-popup-top-bar');
+        const ring = document.getElementById('upload-popup-ring');
+        const iconBg = document.getElementById('upload-popup-icon-bg');
+        const badge = document.getElementById('upload-popup-badge');
+        const title = document.getElementById('upload-popup-title');
+        const fileEl = document.getElementById('upload-popup-filename');
+        const statsEl = document.getElementById('upload-popup-stats');
+        const hintEl = document.getElementById('upload-popup-hint');
+        const closeBtn = document.getElementById('upload-popup-close-btn');
+
+        if (isSas) {
+          topBar.className = 'absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-400 via-emerald-500 to-amber-400';
+          ring.className = 'animate-ping-ring absolute inset-0 rounded-full bg-amber-400/35';
+          iconBg.className = 'relative w-16 h-16 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shadow-inner';
+          badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-900';
+          badge.textContent = 'Upload Nilai SAS Berhasil';
+          title.textContent = 'Nilai SAS Berhasil Digabungkan!';
+          closeBtn.className = 'w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm transition cursor-pointer';
+        } else {
+          topBar.className = 'absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-cyan-600 via-emerald-500 to-cyan-600';
+          ring.className = 'animate-ping-ring absolute inset-0 rounded-full bg-emerald-400/35';
+          iconBg.className = 'relative w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-inner';
+          badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800';
+          badge.textContent = 'Upload Nilai Harian Berhasil';
+          title.textContent = 'Nilai Murni Harian Berhasil Dimuat!';
+          closeBtn.className = 'w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-cyan-800 hover:bg-cyan-900 text-white shadow-sm transition cursor-pointer';
+        }
+
+        const metaSubtitle = [mapel, kelas ? `Kelas ${kelas}` : ''].filter(Boolean).join(' • ');
+        fileEl.textContent = metaSubtitle ? `${fileName} (${metaSubtitle})` : fileName;
+
+        statsEl.innerHTML = isSas
+          ? `
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="text-[10px] font-bold text-slate-400 uppercase">Siswa Cocok</div>
+              <div class="text-base font-extrabold text-slate-900 mt-0.5">${studentCount}</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+              <div class="text-[10px] font-bold text-amber-800 uppercase">Rata-rata SAS</div>
+              <div class="text-base font-extrabold text-amber-950 mt-0.5">${avgRaw}</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+              <div class="text-[10px] font-bold text-emerald-700 uppercase">Status</div>
+              <div class="text-xs font-extrabold text-emerald-800 mt-1">Tersinkron</div>
+            </div>
+          `
+          : `
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="text-[10px] font-bold text-slate-400 uppercase">Total Siswa</div>
+              <div class="text-base font-extrabold text-slate-900 mt-0.5">${studentCount}</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-cyan-50/70 border border-cyan-200/80">
+              <div class="text-[10px] font-bold text-cyan-800 uppercase">Kolom Nilai</div>
+              <div class="text-base font-extrabold text-cyan-950 mt-0.5">${colCount} Kolom</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+              <div class="text-[10px] font-bold text-emerald-700 uppercase">Rata2 Murni</div>
+              <div class="text-base font-extrabold text-emerald-800 mt-0.5">${avgRaw}</div>
+            </div>
+          `;
+
+        hintEl.innerHTML = nextStepText || (sasMerged
+          ? 'Nilai Harian dan SAS sudah lengkap. Arahkan kursor ke <strong>Nama Siswa</strong> untuk melihat acuan nilai murninya saat mengisi <strong>Target Rapor</strong>.'
+          : 'Kolom <strong>Target Rapor</strong> sengaja dikosongkan. Arahkan kursor ke <strong>Nama Siswa</strong> untuk melihat rincian nilai murni sebagai acuan.');
+
+        // Restart animasi setiap kali pop-up dibuka
+        card.classList.remove('animate-popup-card');
+        void card.offsetWidth;
+        card.classList.add('animate-popup-card');
+
+        overlay.classList.remove('hidden');
+        setTimeout(() => closeBtn.focus(), 60);
+      },
+      close() {
+        document.getElementById('upload-success-popup')?.classList.add('hidden');
+      }
+    };
+
+    // =========================================================================
+    // LOGIKA UTAMA PENYESUAI NILAI DINAMIS, SKEMA KUSTOM & DESKRIPSI SELARAS
+    // =========================================================================
+    const RaporApp = {
+      STORAGE_KEY: 'penyesuai_rapor_settings_v1',
+      configCollapsed: false,
+      activeTab: 'upload',
+      isSampleData: true,
+      dailyColumns: ['LM 1', 'LM 2', 'LM 3', 'LM 4'],
+      tpDescriptions: [
+        'memahami operasi hitung pecahan dan desimal dalam pemecahan masalah',
+        'menentukan rasio dan proporsi dalam kehidupan sehari-hari',
+        'menganalisis sifat-sifat bangun ruang kubus dan balok',
+        'mengolah dan menafsirkan data dalam bentuk tabel dan diagram'
+      ],
+      students: [
+        { id: 'S-1', nisn: '0124169768', nama: 'ABIZAR AL GIFARI', gender: 'L', targetRapor: '', hasRawDaily: true, rawDailyScores: [88, 74, 92, 81], rawSas: 84, dailyScores: [88, 74, 92, 81], sas: 84, deskripsi: '', customDesc: false },
+        { id: 'S-2', nisn: '0121942654', nama: 'AHMAD RIFALDY', gender: 'L', targetRapor: '', hasRawDaily: true, rawDailyScores: [78, 65, 84, 73], rawSas: 72, dailyScores: [78, 65, 84, 73], sas: 72, deskripsi: '', customDesc: false },
+        { id: 'S-3', nisn: '0128391042', nama: 'AIRA ADELIA', gender: 'P', targetRapor: '', hasRawDaily: true, rawDailyScores: [82, 79, 86, 77], rawSas: 80, dailyScores: [82, 79, 86, 77], sas: 80, deskripsi: '', customDesc: false },
+        { id: 'S-4', nisn: '0125548190', nama: 'ANDY ADITYA', gender: 'L', targetRapor: '', hasRawDaily: true, rawDailyScores: [70, 62, 76, 68], rawSas: 66, dailyScores: [70, 62, 76, 68], sas: 66, deskripsi: '', customDesc: false },
+        { id: 'S-5', nisn: '0129981234', nama: 'ASRAF AL GHIFARI', gender: 'L', targetRapor: '', hasRawDaily: true, rawDailyScores: [64, 58, 70, 61], rawSas: 60, dailyScores: [64, 58, 70, 61], sas: 60, deskripsi: '', customDesc: false }
+      ],
+
+      init() {
+        this.loadSettings();
+        this.syncWeightInputsState();
+        this.renderDynamicTpInputs();
+        this.students.forEach(s => {
+          s.deskripsi = this.buildAlignedDescription(s);
+        });
+        this.updateFormulaBadge();
+        this.render();
+      },
+
+      saveSettings() {
+        try {
+          const cfg = this.getConfig();
+          const payload = {
+            kktp: cfg.kktp,
+            maxSpread: cfg.maxSpread,
+            formulaMode: cfg.formulaMode,
+            weightHarian: cfg.weightHarian,
+            weightSas: cfg.weightSas,
+            rounding: cfg.rounding
+          };
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Abaikan jika penyimpanan browser dibatasi
+        }
+      },
+
+      loadSettings() {
+        try {
+          const raw = localStorage.getItem(this.STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== 'object') return;
+
+          if (saved.kktp !== undefined && !Number.isNaN(Number(saved.kktp))) {
+            const kktpEl = document.getElementById('cfg-kktp');
+            if (kktpEl) kktpEl.value = Math.min(95, Math.max(50, Number(saved.kktp)));
+          }
+          if (saved.maxSpread !== undefined) {
+            const spreadEl = document.getElementById('cfg-max-spread');
+            if (spreadEl) spreadEl.value = String(saved.maxSpread);
+          }
+          if (saved.formulaMode) {
+            const modeEl = document.getElementById('cfg-formula-mode');
+            if (modeEl) modeEl.value = saved.formulaMode;
+          }
+          if (saved.weightHarian !== undefined && !Number.isNaN(Number(saved.weightHarian))) {
+            const wH = Math.min(100, Math.max(0, Math.round(Number(saved.weightHarian))));
+            const hEl = document.getElementById('cfg-weight-harian');
+            const sEl = document.getElementById('cfg-weight-sas');
+            if (hEl) hEl.value = wH;
+            if (sEl) sEl.value = saved.weightSas !== undefined
+              ? Math.min(100, Math.max(0, Math.round(Number(saved.weightSas))))
+              : (100 - wH);
+          }
+          if (saved.rounding) {
+            const roundEl = document.getElementById('cfg-rounding');
+            if (roundEl) roundEl.value = saved.rounding;
+          }
+        } catch (err) {
+          // Gunakan nilai bawaan jika JSON tidak valid
+        }
+      },
+
+      syncWeightInputsState() {
+        const mode = document.getElementById('cfg-formula-mode')?.value || 'weighted';
+        const isWeighted = mode === 'weighted';
+        const hWrap = document.getElementById('weight-harian-wrap');
+        const sWrap = document.getElementById('weight-sas-wrap');
+
+        if (hWrap) hWrap.classList.toggle('opacity-50', !isWeighted);
+        if (sWrap) sWrap.classList.toggle('opacity-50', !isWeighted);
+
+        const hInput = document.getElementById('cfg-weight-harian');
+        const sInput = document.getElementById('cfg-weight-sas');
+        if (hInput) hInput.disabled = !isWeighted;
+        if (sInput) sInput.disabled = !isWeighted;
+      },
+
+      escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      },
+
+      clampScore(val, fallback = 75) {
+        if (val === '' || val === null || val === undefined) return fallback;
+        const num = Number(String(val).replace(',', '.'));
+        if (Number.isNaN(num)) return fallback;
+        return Math.min(100, Math.max(0, Math.round(num)));
+      },
+
+      normalizeNameKey(name) {
+        return String(name || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      },
+
+      normalizeNisnKey(nisn) {
+        const cleaned = String(nisn || '').replace(/[^0-9]/g, '');
+        return cleaned.replace(/^0+/, '');
+      },
+
+      getConfig() {
+        const formulaMode = document.getElementById('cfg-formula-mode')?.value || 'weighted';
+        const weightHarian = Math.min(100, Math.max(0, Number(document.getElementById('cfg-weight-harian')?.value ?? 60)));
+        const weightSas = Math.min(100, Math.max(0, Number(document.getElementById('cfg-weight-sas')?.value ?? 40)));
+
+        return {
+          mapel: String(document.getElementById('cfg-mapel')?.value || 'Mata Pelajaran').trim(),
+          kelas: String(document.getElementById('cfg-kelas')?.value || 'Kelas').trim(),
+          kktp: Math.min(95, Math.max(50, Number(document.getElementById('cfg-kktp')?.value || 70))),
+          maxSpread: Number(document.getElementById('cfg-max-spread')?.value || 5),
+          formulaMode,
+          weightHarian,
+          weightSas,
+          rounding: document.getElementById('cfg-rounding')?.value || 'round'
+        };
+      },
+
+      toggleConfigPanel() {
+        this.configCollapsed = !this.configCollapsed;
+        const body = document.getElementById('config-panel-body');
+        const btn = document.getElementById('btn-toggle-config');
+        if (body) body.classList.toggle('hidden', this.configCollapsed);
+        if (btn) btn.textContent = this.configCollapsed ? 'Buka Panel ▼' : 'Lipat Panel ▲';
+      },
+
+      switchTab(tabName) {
+        this.activeTab = tabName;
+        if (this.configCollapsed) {
+          this.configCollapsed = false;
+          document.getElementById('config-panel-body')?.classList.remove('hidden');
+          const toggleBtn = document.getElementById('btn-toggle-config');
+          if (toggleBtn) toggleBtn.textContent = 'Lipat Panel ▲';
+        }
+
+        ['upload', 'schema', 'tp'].forEach(key => {
+          const pane = document.getElementById(`tab-pane-${key}`);
+          const btn = document.getElementById(`tab-btn-${key}`);
+          const isActive = key === tabName;
+          if (pane) pane.classList.toggle('hidden', !isActive);
+          if (btn) {
+            btn.className = isActive
+              ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-cyan-800 text-white shadow-xs transition cursor-pointer'
+              : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer';
+          }
+        });
+      },
+
+      toggleExportMenu(event) {
+        if (event) event.stopPropagation();
+        const menu = document.getElementById('export-dropdown-menu');
+        if (menu) menu.classList.toggle('hidden');
+      },
+
+      closeExportMenu() {
+        document.getElementById('export-dropdown-menu')?.classList.add('hidden');
+      },
+
+      // =======================================================================
+      // PENGATURAN SKEMA PERHITUNGAN RAPOR KUSTOM
+      // =======================================================================
+      onFormulaModeChange() {
+        this.syncWeightInputsState();
+        this.onConfigChange();
+      },
+
+      onWeightInput(source, rawVal) {
+        const clamped = Math.min(100, Math.max(0, Math.round(Number(rawVal) || 0)));
+        const hInput = document.getElementById('cfg-weight-harian');
+        const sInput = document.getElementById('cfg-weight-sas');
+
+        if (source === 'harian' && hInput && sInput) {
+          hInput.value = clamped;
+          sInput.value = 100 - clamped;
+        } else if (source === 'sas' && hInput && sInput) {
+          sInput.value = clamped;
+          hInput.value = 100 - clamped;
+        }
+
+        this.onConfigChange();
+      },
+
+      updateFormulaBadge() {
+        const cfg = this.getConfig();
+        const badge = document.getElementById('formula-preview-badge');
+        if (!badge) return;
+
+        let formulaText = '';
+        if (cfg.formulaMode === 'weighted') {
+          formulaText = `(${cfg.weightHarian}% × Rata-rata Harian) + (${cfg.weightSas}% × SAS)`;
+        } else if (cfg.formulaMode === 'equal') {
+          formulaText = `Rata-rata Semua (${this.dailyColumns.length} Harian + SAS)`;
+        } else if (cfg.formulaMode === 'two_to_one') {
+          formulaText = `(2 × Rata-rata Harian + 1 × SAS) ÷ 3`;
+        } else {
+          formulaText = `100% Rata-rata Nilai Harian (${this.dailyColumns.length} Kolom)`;
+        }
+
+        const roundLabels = {
+          round: 'Bulat Standar',
+          ceil: 'Bulat ke Atas',
+          floor: 'Bulat ke Bawah',
+          decimal1: '1 Desimal'
+        };
+
+        badge.textContent = `Rumus: ${formulaText} • ${roundLabels[cfg.rounding] || 'Bulat Standar'}`;
+      },
+
+      onConfigChange() {
+        this.saveSettings();
+        this.updateFormulaBadge();
+        this.students.forEach(s => {
+          if (!s.customDesc) {
+            s.deskripsi = this.buildAlignedDescription(s);
+          }
+        });
+        this.render();
+      },
+
+      applyRounding(rawVal, roundingMode) {
+        if (roundingMode === 'ceil') return Math.ceil(rawVal - 1e-9);
+        if (roundingMode === 'floor') return Math.floor(rawVal + 1e-9);
+        if (roundingMode === 'decimal1') return Math.round(rawVal * 10) / 10;
+        return Math.round(rawVal);
+      },
+
+      /**
+       * Menghitung Nilai Akhir Rapor sesuai skema perhitungan & pembulatan pilihan pengguna
+       */
+      computeFinalScore(student) {
+        const cfg = this.getConfig();
+        const validDaily = (student.dailyScores || [])
+          .filter(v => v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)))
+          .map(v => Number(v));
+
+        const avgDaily = validDaily.length > 0
+          ? validDaily.reduce((a, b) => a + b, 0) / validDaily.length
+          : 0;
+
+        const hasSas = student.sas !== null && student.sas !== undefined && student.sas !== '' && !Number.isNaN(Number(student.sas));
+        const sasVal = hasSas ? Number(student.sas) : avgDaily;
+
+        if (validDaily.length === 0 && hasSas) {
+          return this.applyRounding(sasVal, cfg.rounding);
+        }
+
+        let rawScore = avgDaily;
+
+        if (cfg.formulaMode === 'daily_only' || !hasSas) {
+          rawScore = avgDaily;
+        } else if (cfg.formulaMode === 'equal') {
+          const all = [...validDaily, sasVal];
+          rawScore = all.length > 0 ? all.reduce((a, b) => a + b, 0) / all.length : 0;
+        } else if (cfg.formulaMode === 'two_to_one') {
+          rawScore = (avgDaily * 2 + sasVal) / 3;
+        } else {
+          const totalW = cfg.weightHarian + cfg.weightSas;
+          if (totalW <= 0) {
+            rawScore = avgDaily;
+          } else {
+            rawScore = (avgDaily * cfg.weightHarian + sasVal * cfg.weightSas) / totalW;
+          }
+        }
+
+        return this.applyRounding(rawScore, cfg.rounding);
+      },
+
+      /**
+       * Menghitung Nilai Akhir Murni (berdasarkan data awal asli sebelum disesuaikan)
+       */
+      computeRawFinalScore(student) {
+        const hasRawDaily = student.hasRawDaily !== false && Array.isArray(student.rawDailyScores);
+        const rawDaily = hasRawDaily
+          ? student.rawDailyScores.filter(v => v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)))
+          : [];
+        const rawSas = student.rawSas !== undefined ? student.rawSas : student.sas;
+        return this.computeFinalScore({ dailyScores: rawDaily, sas: rawSas });
+      },
+
+      // =======================================================================
+      // TOOLTIP HOVER NILAI MURNI PADA KOLOM NAMA SISWA
+      // =======================================================================
+      showRawTooltip(event, idx) {
+        const student = this.students[idx];
+        const tooltip = document.getElementById('raw-score-tooltip');
+        if (!student || !tooltip) return;
+
+        const cfg = this.getConfig();
+        const hasRawDaily = student.hasRawDaily !== false && Array.isArray(student.rawDailyScores);
+        const rawDailyArr = hasRawDaily ? student.rawDailyScores : [];
+        const validRawDaily = rawDailyArr
+          .filter(v => v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)))
+          .map(Number);
+
+        const rawSas = student.rawSas !== undefined ? student.rawSas : student.sas;
+        const hasRawSas = rawSas !== null && rawSas !== undefined && rawSas !== '' && !Number.isNaN(Number(rawSas));
+
+        const avgRawDaily = validRawDaily.length > 0
+          ? (validRawDaily.reduce((a, b) => a + b, 0) / validRawDaily.length).toFixed(1)
+          : '-';
+
+        const allRawNumbers = [
+          ...validRawDaily,
+          ...(hasRawSas && cfg.formulaMode !== 'daily_only' ? [Number(rawSas)] : [])
+        ];
+        const rawSpread = allRawNumbers.length > 1
+          ? Math.max(...allRawNumbers) - Math.min(...allRawNumbers)
+          : 0;
+
+        const rawFinal = (validRawDaily.length > 0 || hasRawSas)
+          ? this.computeRawFinalScore(student)
+          : '-';
+
+        const formulaShort = cfg.formulaMode === 'weighted'
+          ? `${cfg.weightHarian}% Harian + ${cfg.weightSas}% SAS`
+          : cfg.formulaMode === 'equal'
+            ? 'Rata-rata Semua'
+            : cfg.formulaMode === 'two_to_one'
+              ? '2×Harian + 1×SAS'
+              : '100% Harian';
+
+        const dailyChipsHtml = this.dailyColumns.map((col, cIdx) => {
+          const val = hasRawDaily ? rawDailyArr[cIdx] : null;
+          const isPresent = val !== null && val !== undefined && val !== '';
+          const numVal = isPresent ? Number(val) : null;
+          const valColor = !isPresent
+            ? 'text-slate-500'
+            : numVal < cfg.kktp
+              ? 'text-rose-400'
+              : 'text-cyan-300';
+
+          return `
+            <div class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-700/80 flex items-center justify-between gap-1.5">
+              <span class="text-[10px] text-slate-400 font-semibold truncate">${this.escapeHtml(col)}</span>
+              <span class="text-[11px] font-extrabold ${valColor}">${isPresent ? numVal : '-'}</span>
+            </div>
+          `;
+        }).join('');
+
+        tooltip.innerHTML = `
+          <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-700/80">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Acuan Nilai Murni (Asli)</div>
+              <div class="text-xs font-extrabold text-white truncate mt-0.5">${this.escapeHtml(student.nama)}</div>
+              ${student.nisn ? `<div class="text-[10px] text-slate-400">NISN: ${this.escapeHtml(student.nisn)}</div>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] text-slate-400">Rapor Murni</div>
+              <div class="text-base font-extrabold text-emerald-400 leading-tight">${rawFinal}</div>
+              <div class="text-[9px] text-slate-400">${formulaShort}</div>
+            </div>
+          </div>
+
+          <div class="mt-2">
+            <div class="flex items-center justify-between text-[10px] text-slate-400 font-semibold mb-1">
+              <span>Rincian Harian Murni:</span>
+              <span>KKTP: ${cfg.kktp}</span>
+            </div>
+            ${hasRawDaily ? `
+              <div class="grid grid-cols-2 gap-1.5">
+                ${dailyChipsHtml}
+              </div>
+            ` : `
+              <div class="px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-[11px] text-amber-300 font-semibold">
+                Excel Nilai Harian belum diunggah
+              </div>
+            `}
+          </div>
+
+          <div class="mt-2.5 pt-2 border-t border-slate-700/80 space-y-1 text-[11px]">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Rata-rata Harian Murni:</span>
+              <strong class="text-white">${avgRawDaily}</strong>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Nilai SAS Murni:</span>
+              <strong class="${hasRawSas ? 'text-amber-300' : 'text-slate-400'}">${hasRawSas ? rawSas : 'Belum diunggah'}</strong>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Selisih Murni (Max - Min):</span>
+              <strong class="${rawSpread > cfg.maxSpread ? 'text-rose-400' : 'text-emerald-400'}">${rawSpread} poin</strong>
+            </div>
+          </div>
+        `;
+
+        tooltip.classList.remove('hidden');
+        this.moveRawTooltip(event);
+      },
+
+      moveRawTooltip(event) {
+        const tooltip = document.getElementById('raw-score-tooltip');
+        if (!tooltip || tooltip.classList.contains('hidden')) return;
+
+        const pad = 14;
+        const rect = tooltip.getBoundingClientRect();
+        let left = event.clientX + 16;
+        let top = event.clientY + 14;
+
+        if (left + rect.width > window.innerWidth - pad) {
+          left = Math.max(pad, event.clientX - rect.width - 14);
+        }
+        if (top + rect.height > window.innerHeight - pad) {
+          top = Math.max(pad, window.innerHeight - rect.height - pad);
+        }
+
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+      },
+
+      hideRawTooltip() {
+        document.getElementById('raw-score-tooltip')?.classList.add('hidden');
+      },
+
+      // =======================================================================
+      // MANAJEMEN KOLOM PENILAIAN DINAMIS & MATERI TP
+      // =======================================================================
+      renderDynamicTpInputs() {
+        const container = document.getElementById('dynamic-tp-inputs');
+        const countLabel = document.getElementById('tp-count-label');
+        if (countLabel) {
+          countLabel.textContent = `${this.dailyColumns.length} Kolom Penilaian`;
+        }
+        if (!container) return;
+
+        while (this.tpDescriptions.length < this.dailyColumns.length) {
+          const idx = this.tpDescriptions.length + 1;
+          this.tpDescriptions.push(`menguasai kompetensi dasar pada materi ${this.dailyColumns[idx - 1] || 'TP ' + idx}`);
+        }
+
+        container.innerHTML = this.dailyColumns.map((colName, idx) => `
+          <div class="flex items-center gap-2">
+            <input
+              type="text"
+              value="${this.escapeHtml(colName)}"
+              onchange="RaporApp.renameAssessmentColumn(${idx}, this.value)"
+              title="Ubah nama kolom penilaian"
+              class="w-20 px-2 py-1.5 rounded-lg bg-cyan-50 text-cyan-950 border border-cyan-200 text-xs font-extrabold text-center shrink-0 outline-none focus:border-cyan-700"
+            />
+            <input
+              type="text"
+              value="${this.escapeHtml(this.tpDescriptions[idx] || '')}"
+              oninput="RaporApp.onTpDescChange(${idx}, this.value)"
+              placeholder="Rumusan materi / TP untuk ${this.escapeHtml(colName)}..."
+              class="form-input text-xs"
+            />
+          </div>
+        `).join('');
+      },
+
+      renameAssessmentColumn(colIdx, newName) {
+        const trimmed = String(newName || '').trim();
+        if (!trimmed) return;
+        this.dailyColumns[colIdx] = trimmed;
+        this.render();
+      },
+
+      onTpDescChange(colIdx, value) {
+        this.tpDescriptions[colIdx] = value;
+        this.students.forEach(s => {
+          if (!s.customDesc) {
+            s.deskripsi = this.buildAlignedDescription(s);
+          }
+        });
+        this.render();
+      },
+
+      addAssessmentColumn() {
+        const nextNum = this.dailyColumns.length + 1;
+        const prefix = this.dailyColumns[0]?.replace(/[0-9]+$/, '').trim() || 'TP';
+        const newLabel = `${prefix} ${nextNum}`;
+        this.dailyColumns.push(newLabel);
+        this.tpDescriptions.push(`menguasai kompetensi dasar materi ${newLabel}`);
+
+        this.students.forEach(s => {
+          const avg = s.dailyScores.length > 0
+            ? Math.round(s.dailyScores.reduce((a, b) => a + b, 0) / s.dailyScores.length)
+            : (s.targetRapor !== '' && s.targetRapor !== null ? Number(s.targetRapor) : 75);
+          s.dailyScores.push(avg);
+          // Tandai null pada nilai murni karena kolom ini ditambahkan manual setelah upload
+          if (Array.isArray(s.rawDailyScores)) s.rawDailyScores.push(null);
+          if (!s.customDesc) {
+            s.deskripsi = this.buildAlignedDescription(s);
+          }
+        });
+
+        this.renderDynamicTpInputs();
+        this.updateFormulaBadge();
+        this.render();
+        ToastUI.show(`Kolom penilaian "${newLabel}" ditambahkan.`, 'info');
+      },
+
+      removeLastAssessmentColumn() {
+        if (this.dailyColumns.length <= 1) {
+          ToastUI.show('Minimal harus terdapat 1 kolom penilaian harian.', 'warning');
+          return;
+        }
+        const removed = this.dailyColumns.pop();
+        this.tpDescriptions.pop();
+        this.students.forEach(s => {
+          s.dailyScores.pop();
+          if (Array.isArray(s.rawDailyScores)) s.rawDailyScores.pop();
+          if (!s.customDesc) {
+            s.deskripsi = this.buildAlignedDescription(s);
+          }
+        });
+
+        this.renderDynamicTpInputs();
+        this.updateFormulaBadge();
+        this.render();
+        ToastUI.show(`Kolom "${removed}" dihapus.`, 'info');
+      },
+
+      // =======================================================================
+      // ANALISIS KESEIMBANGAN (ANTI-JOMPLANG) & PREDIKAT
+      // =======================================================================
+      getGradeTier(finalScore) {
+        const { kktp } = this.getConfig();
+        if (finalScore >= 90) {
+          return { code: 'A', label: 'Sangat Baik', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+        }
+        if (finalScore >= 80) {
+          return { code: 'B', label: 'Baik', badgeClass: 'bg-cyan-100 text-cyan-900 border-cyan-200' };
+        }
+        if (finalScore >= kktp) {
+          return { code: 'C', label: 'Cukup (Tuntas)', badgeClass: 'bg-amber-100 text-amber-900 border-amber-200' };
+        }
+        return { code: 'D', label: 'Perlu Bimbingan', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200' };
+      },
+
+      analyzeBalance(student) {
+        const cfg = this.getConfig();
+        const dailyVals = (student.dailyScores || []).map(Number);
+        const hasSas = student.sas !== null && student.sas !== undefined && student.sas !== '' && !Number.isNaN(Number(student.sas));
+        const allScores = hasSas && cfg.formulaMode !== 'daily_only'
+          ? [...dailyVals, Number(student.sas)]
+          : [...dailyVals];
+
+        const minVal = allScores.length > 0 ? Math.min(...allScores) : 0;
+        const maxVal = allScores.length > 0 ? Math.max(...allScores) : 0;
+        const spread = maxVal - minVal;
+        const finalScore = this.computeFinalScore(student);
+
+        const maxAllowedDeviation = Math.ceil(cfg.maxSpread * 0.75);
+        const maxDiffFromRapor = allScores.length > 0
+          ? Math.max(...allScores.map(v => Math.abs(v - finalScore)))
+          : 0;
+        const isJomplang = spread > cfg.maxSpread || maxDiffFromRapor > maxAllowedDeviation;
+
+        return {
+          minVal,
+          maxVal,
+          spread,
+          finalScore,
+          hasSas,
+          maxAllowedDeviation,
+          isJomplang
+        };
+      },
+
+      /**
+       * Algoritma Pembuat Variasi Nilai Anti-Jomplang Dinamis (N Kolom + SAS):
+       * Menghasilkan nilai bervariasi alami di setiap kolom penilaian dengan selisih <= maxSpread
+       * serta presisi mengikuti Target Rapor & skema rumus aktif.
+       */
+      generateBalancedScores(targetRaw, includeSas = true) {
+        const cfg = this.getConfig();
+        const target = this.clampScore(targetRaw, 75);
+        const colCount = this.dailyColumns.length;
+        const maxSpread = cfg.maxSpread;
+        const halfLow = Math.floor(maxSpread / 2);
+        const halfHigh = Math.ceil(maxSpread / 2);
+
+        const lowBound = Math.max(0, target - halfLow);
+        const highBound = Math.min(100, target + halfHigh);
+
+        const wave = [1, -2, 2, -1, 1, -1, 2, -2];
+        const shift = Math.floor(Math.random() * wave.length);
+
+        const scaleOffset = (rawOffset) => {
+          if (rawOffset > halfHigh) return halfHigh;
+          if (rawOffset < -halfLow) return -halfLow;
+          return rawOffset;
+        };
+
+        let dailyScores = Array.from({ length: colCount }, (_, i) => {
+          const rawOff = wave[(i + shift) % wave.length];
+          const val = target + scaleOffset(rawOff);
+          return Math.min(highBound, Math.max(lowBound, val));
+        });
+
+        let sas = null;
+        if (includeSas) {
+          const sasOffset = halfHigh >= 1 ? (Math.random() > 0.5 ? 1 : -1) : 0;
+          sas = Math.min(highBound, Math.max(lowBound, target + sasOffset));
+        }
+
+        for (let iter = 0; iter < 24; iter++) {
+          const currentFinal = Math.round(this.computeFinalScore({ dailyScores, sas }));
+          if (currentFinal === target) break;
+
+          const diff = target - currentFinal;
+          const step = diff > 0 ? 1 : -1;
+
+          let adjusted = false;
+          for (let i = 0; i < dailyScores.length; i++) {
+            const idx = (i + iter) % dailyScores.length;
+            const candidate = dailyScores[idx] + step;
+            if (candidate >= lowBound && candidate <= highBound) {
+              dailyScores[idx] = candidate;
+              adjusted = true;
+              break;
+            }
+          }
+
+          if (!adjusted && includeSas && sas !== null) {
+            const sasCandidate = sas + step;
+            if (sasCandidate >= lowBound && sasCandidate <= highBound) {
+              sas = sasCandidate;
+            }
+          }
+        }
+
+        if (colCount >= 2 && target > 1 && target < 99 && new Set(dailyScores).size === 1 && maxSpread >= 2) {
+          dailyScores[0] = Math.min(100, target + 1);
+          dailyScores[1] = Math.max(0, target - 1);
+        }
+
+        return { dailyScores, sas };
+      },
+
+      buildAlignedDescription(student) {
+        const cfg = this.getConfig();
+        const finalScore = this.computeFinalScore(student);
+        const scores = (student.dailyScores || []).map(v => Number(v) || 0);
+
+        let maxIdx = 0;
+        let minIdx = 0;
+        for (let i = 1; i < scores.length; i++) {
+          if (scores[i] > scores[maxIdx]) maxIdx = i;
+          if (scores[i] < scores[minIdx]) minIdx = i;
+        }
+
+        if (maxIdx === minIdx && scores.length > 1) {
+          minIdx = scores.length - 1;
+        }
+
+        const materiTertinggi = (this.tpDescriptions[maxIdx] || `kompetensi pada ${this.dailyColumns[maxIdx] || 'materi utama'}`).trim();
+        const materiTerendah = (this.tpDescriptions[minIdx] || `kompetensi pada ${this.dailyColumns[minIdx] || 'materi lanjutan'}`).trim();
+
+        if (scores.length <= 1) {
+          if (finalScore >= 90) return `Menunjukkan penguasaan yang sangat baik dalam ${materiTertinggi}.`;
+          if (finalScore >= 80) return `Menunjukkan penguasaan yang baik dalam ${materiTertinggi}.`;
+          if (finalScore >= cfg.kktp) return `Cukup menguasai dalam ${materiTertinggi}, serta perlu terus berlatih secara mandiri.`;
+          return `Perlu bimbingan dan pendampingan intensif dalam ${materiTertinggi}.`;
+        }
+
+        if (finalScore >= 90) {
+          return `Menunjukkan penguasaan yang sangat baik dalam ${materiTertinggi}, serta perlu mempertahankan ketelitian dan konsistensi dalam ${materiTerendah}.`;
+        }
+
+        if (finalScore >= 80) {
+          return `Menunjukkan penguasaan yang baik dalam ${materiTertinggi}, dan perlu penguatan lebih lanjut dalam ${materiTerendah}.`;
+        }
+
+        if (finalScore >= cfg.kktp) {
+          return `Cukup menguasai dalam ${materiTertinggi}, namun perlu peningkatan pemahaman dan latihan mandiri dalam ${materiTerendah}.`;
+        }
+
+        return `Perlu bimbingan dan pendampingan intensif dalam ${materiTerendah}, serta terus berlatih untuk meningkatkan pemahaman dalam ${materiTertinggi}.`;
+      },
+
+      // =======================================================================
+      // HANDLER INTERAKSI TABEL
+      // =======================================================================
+      onNameChange(idx, value) {
+        if (!this.students[idx]) return;
+        this.students[idx].nama = value;
+      },
+
+      onTargetChange(idx, rawValue) {
+        const student = this.students[idx];
+        if (!student) return;
+
+        if (String(rawValue ?? '').trim() === '') {
+          student.targetRapor = '';
+          this.render();
+          return;
+        }
+
+        const newTarget = this.clampScore(rawValue, 75);
+        student.targetRapor = newTarget;
+
+        const hasSas = student.sas !== null && student.sas !== undefined && student.sas !== '';
+        const balanced = this.generateBalancedScores(newTarget, hasSas);
+        student.dailyScores = balanced.dailyScores;
+        if (hasSas) student.sas = balanced.sas;
+        student.customDesc = false;
+        student.deskripsi = this.buildAlignedDescription(student);
+
+        this.render();
+      },
+
+      onScoreCellChange(idx, field, colIdx, rawValue) {
+        const student = this.students[idx];
+        if (!student) return;
+
+        if (field === 'daily') {
+          student.dailyScores[colIdx] = this.clampScore(rawValue, 75);
+        } else if (field === 'sas') {
+          student.sas = rawValue === '' ? null : this.clampScore(rawValue, 75);
+        }
+
+        if (!student.customDesc) {
+          student.deskripsi = this.buildAlignedDescription(student);
+        }
+
+        this.render();
+      },
+
+      onDescriptionInput(idx, value) {
+        const student = this.students[idx];
+        if (!student) return;
+        student.deskripsi = value;
+        student.customDesc = true;
+      },
+
+      resetRowDescription(idx) {
+        const student = this.students[idx];
+        if (!student) return;
+        student.customDesc = false;
+        student.deskripsi = this.buildAlignedDescription(student);
+        this.render();
+        ToastUI.show(`Deskripsi ${student.nama} diselaraskan kembali dengan nilai.`, 'info');
+      },
+
+      syncTargetsFromCurrent() {
+        if (this.students.length === 0) return;
+        this.students.forEach(s => {
+          s.targetRapor = Math.round(this.computeFinalScore(s));
+        });
+        this.render();
+        ToastUI.show('Kolom Target Rapor disamakan dengan Nilai Akhir saat ini.', 'info');
+      },
+
+      balanceSingleStudent(idx) {
+        const student = this.students[idx];
+        if (!student) return;
+
+        if (student.targetRapor === '' || student.targetRapor === null || student.targetRapor === undefined) {
+          ToastUI.show(`Isi kolom Target Rapor untuk "${student.nama}" terlebih dahulu.`, 'warning');
+          document.getElementById(`target-input-${idx}`)?.focus();
+          return;
+        }
+
+        const target = this.clampScore(student.targetRapor, 75);
+        student.targetRapor = target;
+        const hasSas = student.sas !== null && student.sas !== undefined && student.sas !== '';
+        const balanced = this.generateBalancedScores(target, hasSas);
+        student.dailyScores = balanced.dailyScores;
+        if (hasSas) student.sas = balanced.sas;
+        student.customDesc = false;
+        student.deskripsi = this.buildAlignedDescription(student);
+
+        this.render();
+        ToastUI.show(`Nilai & deskripsi ${student.nama} telah diseimbangkan.`, 'success');
+      },
+
+      balanceAllStudents() {
+        if (this.students.length === 0) {
+          ToastUI.show('Belum ada data siswa untuk disesuaikan.', 'warning');
+          return;
+        }
+
+        let adjustedCount = 0;
+        let skippedCount = 0;
+
+        this.students.forEach(student => {
+          if (student.targetRapor === '' || student.targetRapor === null || student.targetRapor === undefined) {
+            skippedCount++;
+            return;
+          }
+
+          const target = this.clampScore(student.targetRapor, 75);
+          student.targetRapor = target;
+          const hasSas = student.sas !== null && student.sas !== undefined && student.sas !== '';
+          const balanced = this.generateBalancedScores(target, hasSas);
+          student.dailyScores = balanced.dailyScores;
+          if (hasSas) student.sas = balanced.sas;
+          student.customDesc = false;
+          student.deskripsi = this.buildAlignedDescription(student);
+          adjustedCount++;
+        });
+
+        if (adjustedCount === 0) {
+          ToastUI.show('Silakan isi kolom Target Rapor terlebih dahulu (arahkan kursor ke Nama siswa untuk melihat nilai murninya).', 'warning');
+          return;
+        }
+
+        this.render();
+        const extraInfo = skippedCount > 0 ? ` (${skippedCount} siswa dilewati karena Target Rapor masih kosong)` : '';
+        ToastUI.show(`${adjustedCount} siswa berhasil disesuaikan anti-jomplang${extraInfo}.`, 'success');
+      },
+
+      addStudentRow() {
+        const nextNum = this.students.length + 1;
+        const defaultScores = Array(this.dailyColumns.length).fill(75);
+        const newStudent = {
+          id: `S-${Date.now()}-${nextNum}`,
+          nisn: '',
+          nama: `PESERTA DIDIK ${nextNum}`,
+          gender: 'L',
+          targetRapor: '',
+          hasRawDaily: true,
+          rawDailyScores: [...defaultScores],
+          rawSas: 75,
+          dailyScores: [...defaultScores],
+          sas: 75,
+          deskripsi: '',
+          customDesc: false
+        };
+        newStudent.deskripsi = this.buildAlignedDescription(newStudent);
+
+        this.students.push(newStudent);
+        this.render();
+        ToastUI.show('Baris siswa baru ditambahkan.', 'success');
+      },
+
+      removeStudentRow(idx) {
+        const student = this.students[idx];
+        if (!student) return;
+
+        ModalUI.open({
+          title: 'Hapus Data Siswa?',
+          message: `Apakah Anda yakin ingin menghapus data penilaian milik "${student.nama}"?`,
+          confirmText: 'Ya, Hapus',
+          onConfirm: () => {
+            this.students.splice(idx, 1);
+            this.render();
+            ToastUI.show('Data siswa dihapus.', 'info');
+          }
+        });
+      },
+
+      resetForNewSubject() {
+        ModalUI.open({
+          title: 'Mulai Mata Pelajaran Baru?',
+          message: 'Semua data nilai siswa, nilai SAS, dan rumusan materi TP sebelumnya akan dibersihkan agar tidak tercampur dengan mapel baru.\n\nPastikan Anda sudah mengunduh Excel mapel sebelumnya jika diperlukan.',
+          confirmText: 'Ya, Bersihkan Semua',
+          onConfirm: () => {
+            this.students = [];
+            this.isSampleData = false;
+            this.tpDescriptions = this.dailyColumns.map(() => '');
+
+            const mapelInput = document.getElementById('cfg-mapel');
+            if (mapelInput) mapelInput.value = '';
+
+            const statusHarian = document.getElementById('status-upload-harian');
+            if (statusHarian) {
+              statusHarian.innerHTML = '<span class="text-cyan-800 font-bold">Siap: Silakan upload Excel Nilai Harian mapel baru</span>';
+            }
+
+            const statusSas = document.getElementById('status-upload-sas');
+            if (statusSas) {
+              statusSas.innerHTML = '<span class="text-amber-800 font-bold">Siap: Silakan upload Excel Nilai SAS mapel baru</span>';
+            }
+
+            this.renderDynamicTpInputs();
+            this.render();
+            ToastUI.show('Data lama dibersihkan. Silakan unggah file Excel mata pelajaran baru!', 'success');
+          }
+        });
+      },
+
+      // =======================================================================
+      // RENDER HEADER & BODY TABEL DINAMIS
+      // =======================================================================
+      render() {
+        const cfg = this.getConfig();
+        const thead = document.getElementById('students-thead');
+        const tbody = document.getElementById('students-tbody');
+        const printSub = document.getElementById('print-subtitle');
+
+        if (printSub) {
+          printSub.textContent = `Mata Pelajaran: ${cfg.mapel} — Kelas ${cfg.kelas} (KKTP: ${cfg.kktp})`;
+        }
+
+        if (thead) {
+          thead.innerHTML = `
+            <tr class="bg-cyan-50/90 text-cyan-950 font-extrabold uppercase text-[10px] tracking-wider border-b-2 border-cyan-200">
+              <th class="py-3 px-2.5 text-center w-10">No</th>
+              <th class="py-3 px-3 text-left min-w-[185px]">Nama Peserta Didik</th>
+              <th class="py-3 px-2 text-center bg-amber-100/80 text-amber-950 w-24">Target Rapor</th>
+              ${this.dailyColumns.map(colName => `
+                <th class="py-3 px-1.5 text-center min-w-[58px]">${this.escapeHtml(colName)}</th>
+              `).join('')}
+              <th class="py-3 px-1.5 text-center bg-indigo-50/90 text-indigo-950 min-w-[62px]">SAS</th>
+              <th class="py-3 px-2 text-center bg-cyan-100/80 w-28">Nilai Akhir</th>
+              <th class="py-3 px-2.5 text-center w-32 no-print">Status Nilai</th>
+              <th class="py-3 px-3 text-left min-w-[320px]">Deskripsi Capaian Kompetensi Rapor (Otomatis Selaras)</th>
+              <th class="py-3 px-2 text-center w-20 no-print">Aksi</th>
+            </tr>
+          `;
+        }
+
+        let totalFinal = 0;
+        let balancedCount = 0;
+        let jomplangCount = 0;
+
+        if (!tbody) return;
+        const totalColSpan = 8 + this.dailyColumns.length;
+
+        if (this.students.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="${totalColSpan}" class="py-10 px-4 text-center text-slate-500">
+                <p class="font-bold text-sm text-slate-700">Belum ada data peserta didik.</p>
+                <p class="text-xs mt-1">Silakan <strong>Upload Excel Nilai Harian</strong> atau klik <strong>+ Tambah Siswa</strong>.</p>
+              </td>
+            </tr>
+          `;
+        } else {
+          tbody.innerHTML = this.students.map((student, idx) => {
+            const balance = this.analyzeBalance(student);
+            const tier = this.getGradeTier(balance.finalScore);
+
+            totalFinal += balance.finalScore;
+            if (balance.isJomplang) {
+              jomplangCount++;
+            } else {
+              balancedCount++;
+            }
+
+            const isCellOutlier = (val) => {
+              if (!balance.isJomplang || val === null || val === undefined || val === '') return false;
+              const num = Number(val);
+              return Math.abs(num - balance.finalScore) > balance.maxAllowedDeviation ||
+                num === balance.maxVal ||
+                num === balance.minVal;
+            };
+
+            const statusBadge = balance.isJomplang
+              ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200" title="Selisih tertinggi-terendah: ${balance.spread} poin">
+                   Jomplang (Selisih ${balance.spread})
+                 </span>`
+              : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Selisih tertinggi-terendah: ${balance.spread} poin">
+                   Seimbang (Selisih ${balance.spread})
+                 </span>`;
+
+            const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined;
+
+            return `
+              <tr class="hover:bg-slate-50/90 transition-colors align-middle">
+                <td class="py-1.5 px-2 text-center font-bold text-slate-500">${idx + 1}</td>
+
+                <td
+                  onmouseenter="RaporApp.showRawTooltip(event, ${idx})"
+                  onmousemove="RaporApp.moveRawTooltip(event)"
+                  onmouseleave="RaporApp.hideRawTooltip()"
+                  class="py-1.5 px-2.5 cursor-help hover:bg-cyan-50/70 transition-colors"
+                >
+                  <input
+                    type="text"
+                    value="${this.escapeHtml(student.nama)}"
+                    onchange="RaporApp.onNameChange(${idx}, this.value)"
+                    class="name-cell-input w-full text-xs font-bold text-slate-900 bg-transparent border border-transparent hover:border-slate-300 focus:border-cyan-700 focus:bg-white rounded-lg px-1.5 py-0.5 outline-none transition"
+                  />
+                  <div class="text-[10px] text-slate-400 px-1.5 flex items-center gap-1.5">
+                    ${student.nisn ? `<span>NISN: ${this.escapeHtml(student.nisn)}</span>` : ''}
+                    ${student.gender ? `<span class="font-bold text-slate-500">(${this.escapeHtml(student.gender)})</span>` : ''}
+                    <span class="no-print text-cyan-700/80 font-semibold ml-auto">• Cek nilai murni</span>
+                  </div>
+                </td>
+
+                <td class="py-1.5 px-1.5 text-center bg-amber-50/60">
+                  <input
+                    id="target-input-${idx}"
+                    type="number"
+                    min="0"
+                    max="100"
+                    placeholder="Isi..."
+                    value="${hasTarget ? student.targetRapor : ''}"
+                    onchange="RaporApp.onTargetChange(${idx}, this.value)"
+                    class="score-cell-input border-amber-300 bg-amber-50/70 text-amber-950 font-extrabold placeholder:text-amber-700/45 placeholder:font-normal placeholder:text-[11px]"
+                    title="Isi Target Rapor secara manual (arahkan kursor ke Nama siswa untuk melihat nilai murninya)"
+                  />
+                </td>
+
+                ${this.dailyColumns.map((_, colIdx) => {
+                  const scoreVal = student.dailyScores[colIdx] ?? 0;
+                  return `
+                    <td class="py-1.5 px-1 text-center">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value="${scoreVal}"
+                        onchange="RaporApp.onScoreCellChange(${idx}, 'daily', ${colIdx}, this.value)"
+                        class="score-cell-input ${isCellOutlier(scoreVal) ? 'is-jomplang' : ''}"
+                      />
+                    </td>
+                  `;
+                }).join('')}
+
+                <td class="py-1.5 px-1 text-center bg-indigo-50/40">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    placeholder="-"
+                    value="${student.sas !== null && student.sas !== undefined ? student.sas : ''}"
+                    onchange="RaporApp.onScoreCellChange(${idx}, 'sas', 0, this.value)"
+                    class="score-cell-input border-indigo-200 ${isCellOutlier(student.sas) ? 'is-jomplang' : ''}"
+                    title="Nilai Sumatif Akhir Semester (SAS)"
+                  />
+                </td>
+
+                <td class="py-1.5 px-1.5 text-center bg-cyan-50/50">
+                  <div class="text-sm font-extrabold text-cyan-950 leading-tight">${balance.finalScore}</div>
+                  <span class="inline-block px-1.5 py-0.2 rounded border text-[10px] font-bold ${tier.badgeClass}">
+                    ${tier.code} • ${tier.label}
+                  </span>
+                  ${(!balance.hasSas && cfg.formulaMode !== 'daily_only') ? `
+                    <div class="text-[9px] font-bold text-amber-700">Belum ada SAS</div>
+                  ` : ''}
+                </td>
+
+                <td class="py-1.5 px-2 text-center no-print">
+                  ${statusBadge}
+                </td>
+
+                <td class="py-1.5 px-2.5">
+                  <textarea
+                    rows="2"
+                    oninput="RaporApp.onDescriptionInput(${idx}, this.value)"
+                    class="desc-editor no-print w-full text-[11px] leading-snug text-slate-700 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 focus:border-cyan-700 rounded-lg px-2 py-1 outline-none transition resize-y"
+                  >${this.escapeHtml(student.deskripsi)}</textarea>
+                  <div class="hidden print:block text-[11px] leading-snug text-slate-900 whitespace-pre-line">${this.escapeHtml(student.deskripsi)}</div>
+                  ${student.customDesc ? `
+                    <div class="no-print mt-0.5 flex items-center justify-between text-[10px] text-amber-700 font-semibold">
+                      <span>Diedit manual</span>
+                      <button type="button" onclick="RaporApp.resetRowDescription(${idx})" class="underline hover:text-cyan-800 cursor-pointer">
+                        Selaraskan Ulang
+                      </button>
+                    </div>
+                  ` : ''}
+                </td>
+
+                <td class="py-1.5 px-1.5 text-center no-print">
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onclick="RaporApp.balanceSingleStudent(${idx})"
+                      title="Seimbangkan nilai & selaraskan deskripsi siswa ini"
+                      class="p-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 transition cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onclick="RaporApp.removeStudentRow(${idx})"
+                      title="Hapus siswa"
+                      class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const totalSiswa = this.students.length;
+        const avgKelas = totalSiswa > 0 ? (totalFinal / totalSiswa).toFixed(1) : '0';
+
+        const headerBadge = document.getElementById('header-mapel-badge');
+        if (headerBadge) {
+          headerBadge.textContent = `${cfg.mapel || 'Mapel Baru'} • Kelas ${cfg.kelas || '-'}`;
+        }
+
+        document.getElementById('stat-total-siswa').textContent = `${totalSiswa} Siswa (${this.dailyColumns.length} Kolom)`;
+        document.getElementById('stat-rata-kelas').textContent = `Rata-rata: ${avgKelas}`;
+        document.getElementById('stat-seimbang').textContent = `${balancedCount}`;
+        document.getElementById('stat-jomplang').textContent = `${jomplangCount}`;
+        document.getElementById('stat-deskripsi-ok').textContent = totalSiswa > 0 ? '100% Selaras' : '-';
+      },
+
+      // =======================================================================
+      // PARSER CERDAS FORMAT EXCEL SEKOLAH (KOP + HEADER MERGED + FOOTER)
+      // =======================================================================
+      parseSchoolExcelMatrix(rows) {
+        const metadata = { mapel: '', kelas: '', kktp: null };
+
+        // 1. Ekstrak metadata dari baris kop (0..14) jika ada
+        const scanLimit = Math.min(15, rows.length);
+        for (let r = 0; r < scanLimit; r++) {
+          const row = rows[r] || [];
+          for (let c = 0; c < row.length; c++) {
+            const cellText = String(row[c] ?? '').trim();
+            if (!cellText) continue;
+
+            const upper = cellText.toUpperCase();
+            const findRightValue = () => {
+              if (cellText.includes(':')) {
+                const afterColon = cellText.split(':').slice(1).join(':').trim();
+                if (afterColon) return afterColon;
+              }
+              for (let k = c + 1; k < Math.min(row.length, c + 5); k++) {
+                const val = String(row[k] ?? '').replace(/^:\s*/, '').trim();
+                if (val && val !== ':') return val;
+              }
+              return '';
+            };
+
+            if (upper.includes('MATA PELAJARAN')) {
+              const val = findRightValue();
+              if (val) metadata.mapel = val;
+            } else if (upper.includes('KELAS') || upper.includes('ROMBEL')) {
+              const val = findRightValue();
+              if (val) metadata.kelas = val;
+            } else if (upper.includes('KKTP') || upper.includes('KKM')) {
+              const val = findRightValue();
+              const num = Number(val.replace(/[^0-9.]/g, ''));
+              if (!Number.isNaN(num) && num >= 40 && num <= 100) {
+                metadata.kktp = Math.round(num);
+              }
+            }
+          }
+        }
+
+        // 2. Cari baris header tabel utama (yang memiliki kolom Nama Siswa / Nama Peserta Didik)
+        let headerRowIdx = -1;
+        for (let r = 0; r < Math.min(25, rows.length); r++) {
+          const row = rows[r] || [];
+          const hasNama = row.some(cell => /nama\s*(siswa|peserta\s*didik)?/i.test(String(cell ?? '').trim()));
+          const hasIdOrNo = row.some(cell => /^(no\.?|nisn|nis|l\/p)$/i.test(String(cell ?? '').trim()));
+          if (hasNama && (hasIdOrNo || row.filter(Boolean).length >= 3)) {
+            headerRowIdx = r;
+            break;
+          }
+        }
+
+        if (headerRowIdx === -1) {
+          return { error: 'Tidak ditemukan baris judul kolom "Nama Siswa" atau "Nama Peserta Didik" di dalam file Excel.' };
+        }
+
+        const topHeader = rows[headerRowIdx] || [];
+        const nextRow = rows[headerRowIdx + 1] || [];
+
+        // Cek apakah baris berikutnya merupakan sub-header (header 2 baris hasil merge cell di Excel sekolah)
+        let namaColIdx = topHeader.findIndex(cell => /nama/i.test(String(cell ?? '').trim()));
+        const isTwoRowHeader =
+          nextRow.length > 0 &&
+          String(nextRow[namaColIdx] ?? '').trim() === '' &&
+          nextRow.some((cell, idx) => idx > namaColIdx && String(cell ?? '').trim() !== '');
+
+        const dataStartIdx = isTwoRowHeader ? headerRowIdx + 2 : headerRowIdx + 1;
+        const maxCols = Math.max(topHeader.length, isTwoRowHeader ? nextRow.length : 0);
+
+        // Gabungkan header 1 & header 2 per kolom
+        let lastTopLabel = '';
+        const mergedHeaders = [];
+        for (let c = 0; c < maxCols; c++) {
+          const h1 = String(topHeader[c] ?? '').replace(/\s+/g, ' ').trim();
+          if (h1) lastTopLabel = h1;
+          const h2 = isTwoRowHeader ? String(nextRow[c] ?? '').replace(/\s+/g, ' ').trim() : '';
+
+          if (h1 && h2 && h1.toLowerCase() !== h2.toLowerCase()) {
+            mergedHeaders.push({ colIdx: c, top: h1, sub: h2, combined: `${h1} - ${h2}` });
+          } else if (h2) {
+            mergedHeaders.push({ colIdx: c, top: lastTopLabel, sub: h2, combined: h2 });
+          } else {
+            mergedHeaders.push({ colIdx: c, top: h1, sub: '', combined: h1 });
+          }
+        }
+
+        // Klasifikasikan setiap kolom
+        let nisnCol = -1;
+        let genderCol = -1;
+        let sasCol = -1;
+        let targetCol = -1;
+        const dailyColDefs = [];
+
+        const ignoreColRegex = /^(no\.?|nisn|nis|l\/p|jk|jenis\s*kelamin|jumlah|total|rata[\s-]*rata|rerata|nilai\s*akhir|nilai\s*rapor|na|nr|predikat|keterangan|deskripsi|capaian|tuntas|ket\.?)$/i;
+        const sasColRegex = /^(sas|nilai\s*sas|sumatif\s*akhir(\s*semester)?|uas|pas)$/i;
+        const targetColRegex = /^(target(\s*rapor)?)$/i;
+
+        mergedHeaders.forEach(h => {
+          const label = h.combined.trim();
+          const subOrTop = (h.sub || h.top).trim();
+
+          if (!label && !subOrTop) return;
+
+          if (nisnCol === -1 && /^(nisn|nis|nomor\s*induk)$/i.test(subOrTop)) {
+            nisnCol = h.colIdx;
+            return;
+          }
+          if (h.colIdx === namaColIdx) return;
+
+          if (genderCol === -1 && /^(l\/p|jk|jenis\s*kelamin)$/i.test(subOrTop)) {
+            genderCol = h.colIdx;
+            return;
+          }
+          if (sasCol === -1 && (sasColRegex.test(subOrTop) || sasColRegex.test(label))) {
+            sasCol = h.colIdx;
+            return;
+          }
+          if (targetCol === -1 && (targetColRegex.test(subOrTop) || targetColRegex.test(label))) {
+            targetCol = h.colIdx;
+            return;
+          }
+          if (ignoreColRegex.test(subOrTop) || ignoreColRegex.test(label)) {
+            return;
+          }
+
+          // Kolom setelah kolom Nama yang bukan kolom ringkasan dianggap kolom penilaian dinamis
+          if (h.colIdx > namaColIdx) {
+            const cleanLabel = /^\d+$/.test(subOrTop)
+              ? `TP ${subOrTop}`
+              : subOrTop;
+            dailyColDefs.push({ colIdx: h.colIdx, label: cleanLabel });
+          }
+        });
+
+        // Ekstrak baris data siswa & hentikan/lewati bagian tanda tangan footer
+        const footerRegex = /^(jumlah|total|rata[\s-]*rata|rerata|nilai\s*tertinggi|nilai\s*terendah|mengetahui|kepala\s*sekolah|guru\s*mata\s*pelajaran|wali\s*kelas|nip\.?|tuntas|tidak\s*tuntas)/i;
+        const parsedStudents = [];
+
+        for (let r = dataStartIdx; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const rawNama = String(row[namaColIdx] ?? '').replace(/\s+/g, ' ').trim();
+          if (!rawNama) continue;
+          if (footerRegex.test(rawNama)) break;
+
+          // Pastikan bukan baris teks tanda tangan di bawah tabel (misal nama kepala sekolah tanpa nilai & tanpa nomor urut)
+          const firstCell = String(row[0] ?? '').trim();
+          const hasAnyNumericCell = row.some((cell, cIdx) => cIdx > namaColIdx && cell !== '' && !Number.isNaN(Number(String(cell).replace(',', '.'))));
+          if (!firstCell && !hasAnyNumericCell && nisnCol === -1) continue;
+          if (firstCell && Number.isNaN(Number(firstCell)) && !hasAnyNumericCell) continue;
+
+          const nisn = nisnCol !== -1 ? String(row[nisnCol] ?? '').trim() : '';
+          const gender = genderCol !== -1 ? String(row[genderCol] ?? '').trim().toUpperCase() : '';
+
+          const dailyScores = dailyColDefs.map(def => {
+            const raw = row[def.colIdx];
+            if (raw === '' || raw === null || raw === undefined) return 0;
+            return this.clampScore(raw, 0);
+          });
+
+          let sas = null;
+          if (sasCol !== -1) {
+            const rawSas = row[sasCol];
+            if (rawSas !== '' && rawSas !== null && rawSas !== undefined && !Number.isNaN(Number(String(rawSas).replace(',', '.')))) {
+              sas = this.clampScore(rawSas, 0);
+            }
+          }
+
+          let targetRapor = null;
+          if (targetCol !== -1) {
+            const rawT = row[targetCol];
+            if (rawT !== '' && rawT !== null && rawT !== undefined && !Number.isNaN(Number(String(rawT).replace(',', '.')))) {
+              targetRapor = this.clampScore(rawT, 75);
+            }
+          }
+
+          parsedStudents.push({
+            nisn,
+            nama: rawNama,
+            gender,
+            dailyScores,
+            sas,
+            targetRapor
+          });
+        }
+
+        if (parsedStudents.length === 0) {
+          return { error: 'Tidak ditemukan baris data siswa yang valid di dalam file Excel.' };
+        }
+
+        return {
+          metadata,
+          dailyColLabels: dailyColDefs.map(d => d.label),
+          hasSasColumn: sasCol !== -1,
+          students: parsedStudents
+        };
+      },
+
+      // =======================================================================
+      // 1. UPLOAD EXCEL NILAI HARIAN (KOLOM DINAMIS)
+      // =======================================================================
+      handleHarianUpload(event) {
+        const file = event.target?.files?.[0];
+        if (!file) return;
+
+        if (typeof XLSX === 'undefined') {
+          ToastUI.show('Library Excel belum termuat. Periksa koneksi internet Anda.', 'error');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const matrix = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+            const result = this.parseSchoolExcelMatrix(matrix);
+            if (result.error) {
+              ToastUI.show(result.error, 'error');
+              return;
+            }
+
+            if (result.dailyColLabels.length === 0) {
+              ToastUI.show('Tidak ditemukan kolom nilai harian (seperti LM 1, TP 1, PH 1) di file Excel ini.', 'error');
+              return;
+            }
+
+            // Perbarui metadata sekolah jika terdeteksi di kop Excel
+            if (result.metadata.mapel) document.getElementById('cfg-mapel').value = result.metadata.mapel;
+            if (result.metadata.kelas) document.getElementById('cfg-kelas').value = result.metadata.kelas;
+            if (result.metadata.kktp) {
+              document.getElementById('cfg-kktp').value = result.metadata.kktp;
+              this.saveSettings();
+            }
+
+            // Peta nilai SAS yang sudah ada sebelumnya (jika user upload SAS lebih dulu)
+            const existingSasByNisn = new Map();
+            const existingSasByName = new Map();
+            if (!this.isSampleData) {
+              this.students.forEach(s => {
+                const sasSource = s.rawSas !== null && s.rawSas !== undefined ? s.rawSas : s.sas;
+                if (sasSource !== null && sasSource !== undefined) {
+                  const nKey = this.normalizeNisnKey(s.nisn);
+                  const nameKey = this.normalizeNameKey(s.nama);
+                  if (nKey) existingSasByNisn.set(nKey, sasSource);
+                  if (nameKey) existingSasByName.set(nameKey, sasSource);
+                }
+              });
+            }
+
+            // Set kolom penilaian dinamis mengikuti file Excel yang diupload
+            this.dailyColumns = result.dailyColLabels;
+            this.tpDescriptions = this.dailyColumns.map((col, idx) =>
+              this.tpDescriptions[idx] || `menguasai kompetensi dasar pada materi ${col}`
+            );
+
+            let mergedSasCount = 0;
+            let sumAllRawDaily = 0;
+            let countAllRawDaily = 0;
+
+            this.students = result.students.map((item, idx) => {
+              const nKey = this.normalizeNisnKey(item.nisn);
+              const nameKey = this.normalizeNameKey(item.nama);
+
+              let mergedSas = item.sas;
+              if (mergedSas === null) {
+                if (nKey && existingSasByNisn.has(nKey)) mergedSas = existingSasByNisn.get(nKey);
+                else if (nameKey && existingSasByName.has(nameKey)) mergedSas = existingSasByName.get(nameKey);
+              }
+              if (mergedSas !== null && mergedSas !== undefined) mergedSasCount++;
+
+              item.dailyScores.forEach(sc => {
+                sumAllRawDaily += Number(sc || 0);
+                countAllRawDaily++;
+              });
+
+              const studentObj = {
+                id: `HAR-${Date.now()}-${idx}`,
+                nisn: item.nisn,
+                nama: item.nama,
+                gender: item.gender,
+                targetRapor: item.targetRapor !== null ? item.targetRapor : '',
+                hasRawDaily: true,
+                rawDailyScores: [...item.dailyScores],
+                rawSas: mergedSas,
+                dailyScores: [...item.dailyScores],
+                sas: mergedSas,
+                deskripsi: '',
+                customDesc: false
+              };
+
+              studentObj.deskripsi = this.buildAlignedDescription(studentObj);
+              return studentObj;
+            });
+
+            this.isSampleData = false;
+            this.renderDynamicTpInputs();
+            this.updateFormulaBadge();
+            this.render();
+
+            const statusEl = document.getElementById('status-upload-harian');
+            if (statusEl) {
+              statusEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ ${this.escapeHtml(file.name)}</span> (${this.students.length} siswa • ${this.dailyColumns.length} kolom)`;
+            }
+
+            const cfgNow = this.getConfig();
+            const avgRawStr = countAllRawDaily > 0 ? (sumAllRawDaily / countAllRawDaily).toFixed(1) : '0';
+            UploadPopupUI.show({
+              type: 'harian',
+              fileName: file.name,
+              mapel: cfgNow.mapel,
+              kelas: cfgNow.kelas,
+              studentCount: this.students.length,
+              colCount: this.dailyColumns.length,
+              avgRaw: avgRawStr,
+              sasMerged: mergedSasCount > 0,
+              nextStepText: mergedSasCount > 0
+                ? `Nilai Harian & SAS sudah tergabung (${mergedSasCount} siswa). Arahkan kursor ke <strong>Nama Siswa</strong> untuk melihat rincian nilai murninya saat mengisi <strong>Target Rapor</strong>.`
+                : 'Langkah berikutnya: Unggah <strong>Excel Nilai SAS</strong> (jika ada), lalu arahkan kursor ke <strong>Nama Siswa</strong> untuk melihat acuan nilai murni saat mengisi <strong>Target Rapor</strong>.'
+            });
+          } catch (err) {
+            console.error(err);
+            ToastUI.show('Gagal membaca file Excel Nilai Harian.', 'error');
+          } finally {
+            event.target.value = '';
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      },
+
+      // =======================================================================
+      // 2. UPLOAD EXCEL NILAI SAS (TERPISAH & OTOMATIS GABUNG BY NISN / NAMA)
+      // =======================================================================
+      handleSasUpload(event) {
+        const file = event.target?.files?.[0];
+        if (!file) return;
+
+        if (typeof XLSX === 'undefined') {
+          ToastUI.show('Library Excel belum termuat.', 'error');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const matrix = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+            const result = this.parseSchoolExcelMatrix(matrix);
+            if (result.error) {
+              ToastUI.show(result.error, 'error');
+              return;
+            }
+
+            // Ekstrak skor SAS per siswa (dari kolom SAS eksplisit, atau kolom nilai terakhir di file SAS)
+            const sasRecords = result.students.map(item => {
+              let sasScore = item.sas;
+              if (sasScore === null && item.dailyScores.length > 0) {
+                sasScore = item.dailyScores[item.dailyScores.length - 1];
+              }
+              return {
+                nisn: item.nisn,
+                nama: item.nama,
+                gender: item.gender,
+                sas: sasScore !== null ? this.clampScore(sasScore, 0) : null
+              };
+            }).filter(r => r.sas !== null);
+
+            if (sasRecords.length === 0) {
+              ToastUI.show('Tidak ditemukan kolom nilai SAS yang valid di dalam file Excel ini.', 'error');
+              return;
+            }
+
+            const avgSasStr = (sasRecords.reduce((acc, r) => acc + Number(r.sas || 0), 0) / sasRecords.length).toFixed(1);
+
+            // Jika masih data contoh, buat daftar siswa dari file SAS agar siap digabung dengan Nilai Harian
+            if (this.isSampleData || this.students.length === 0) {
+              if (result.metadata.mapel) document.getElementById('cfg-mapel').value = result.metadata.mapel;
+              if (result.metadata.kelas) document.getElementById('cfg-kelas').value = result.metadata.kelas;
+              if (result.metadata.kktp) {
+                document.getElementById('cfg-kktp').value = result.metadata.kktp;
+                this.saveSettings();
+              }
+
+              this.students = sasRecords.map((rec, idx) => {
+                const defaultDaily = Array(this.dailyColumns.length).fill(0);
+                const sObj = {
+                  id: `SAS-${Date.now()}-${idx}`,
+                  nisn: rec.nisn,
+                  nama: rec.nama,
+                  gender: rec.gender,
+                  targetRapor: '',
+                  hasRawDaily: false,
+                  rawDailyScores: Array(this.dailyColumns.length).fill(null),
+                  rawSas: rec.sas,
+                  dailyScores: [...defaultDaily],
+                  sas: rec.sas,
+                  deskripsi: '',
+                  customDesc: false
+                };
+                sObj.deskripsi = this.buildAlignedDescription(sObj);
+                return sObj;
+              });
+
+              this.isSampleData = false;
+              this.render();
+
+              const statusEl = document.getElementById('status-upload-sas');
+              if (statusEl) {
+                statusEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ ${this.escapeHtml(file.name)}</span> (${this.students.length} nilai SAS dimuat)`;
+              }
+
+              const cfgNow = this.getConfig();
+              UploadPopupUI.show({
+                type: 'sas',
+                fileName: file.name,
+                mapel: cfgNow.mapel,
+                kelas: cfgNow.kelas,
+                studentCount: this.students.length,
+                avgRaw: avgSasStr,
+                sasMerged: false,
+                nextStepText: 'Nilai SAS berhasil dimuat! Silakan lanjutkan dengan mengunggah <strong>Excel Nilai Harian</strong> agar komponen penilaian lengkap.'
+              });
+              return;
+            }
+
+            // Gabungkan nilai SAS ke daftar Nilai Harian yang sudah ada berdasarkan NISN atau Nama
+            let matchedCount = 0;
+            let addedCount = 0;
+
+            sasRecords.forEach((rec, idx) => {
+              const nKey = this.normalizeNisnKey(rec.nisn);
+              const nameKey = this.normalizeNameKey(rec.nama);
+
+              let existing = null;
+              if (nKey) {
+                existing = this.students.find(s => this.normalizeNisnKey(s.nisn) === nKey);
+              }
+              if (!existing && nameKey) {
+                existing = this.students.find(s => this.normalizeNameKey(s.nama) === nameKey);
+              }
+
+              if (existing) {
+                existing.rawSas = rec.sas;
+                existing.sas = rec.sas;
+                if (!existing.nisn && rec.nisn) existing.nisn = rec.nisn;
+                if (!existing.customDesc) {
+                  existing.deskripsi = this.buildAlignedDescription(existing);
+                }
+                matchedCount++;
+              } else {
+                const defaultDaily = Array(this.dailyColumns.length).fill(0);
+                const newObj = {
+                  id: `SAS-ADD-${Date.now()}-${idx}`,
+                  nisn: rec.nisn,
+                  nama: rec.nama,
+                  gender: rec.gender,
+                  targetRapor: '',
+                  hasRawDaily: false,
+                  rawDailyScores: Array(this.dailyColumns.length).fill(null),
+                  rawSas: rec.sas,
+                  dailyScores: [...defaultDaily],
+                  sas: rec.sas,
+                  deskripsi: '',
+                  customDesc: false
+                };
+                newObj.deskripsi = this.buildAlignedDescription(newObj);
+                this.students.push(newObj);
+                addedCount++;
+              }
+            });
+
+            this.render();
+
+            const statusEl = document.getElementById('status-upload-sas');
+            if (statusEl) {
+              statusEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ ${this.escapeHtml(file.name)}</span> (${matchedCount} siswa cocok${addedCount > 0 ? `, +${addedCount} baru` : ''})`;
+            }
+
+            const cfgNow = this.getConfig();
+            UploadPopupUI.show({
+              type: 'sas',
+              fileName: file.name,
+              mapel: cfgNow.mapel,
+              kelas: cfgNow.kelas,
+              studentCount: matchedCount + addedCount,
+              avgRaw: avgSasStr,
+              sasMerged: true,
+              nextStepText: `Sebanyak <strong>${matchedCount} siswa</strong> berhasil dicocokkan dengan Nilai Harian. Arahkan kursor ke <strong>Nama Siswa</strong> untuk melihat acuan nilai murninya saat mengisi <strong>Target Rapor</strong>.`
+            });
+          } catch (err) {
+            console.error(err);
+            ToastUI.show('Gagal membaca file Excel Nilai SAS.', 'error');
+          } finally {
+            event.target.value = '';
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      },
+
+      // =======================================================================
+      // TEMPLATE EXCEL HARIAN & SAS + EXPORT HASIL (.XLSX / .CSV / CLIPBOARD)
+      // =======================================================================
+      downloadHarianTemplate() {
+        if (typeof XLSX === 'undefined') {
+          ToastUI.show('Library Excel belum termuat.', 'error');
+          return;
+        }
+        const cfg = this.getConfig();
+        const headerMeta = [
+          ['DAFTAR NILAI HARIAN / SUMATIF LINGKUP MATERI'],
+          ['MATA PELAJARAN', `: ${cfg.mapel}`],
+          ['KELAS / ROMBEL', `: ${cfg.kelas}`],
+          ['KKTP', `: ${cfg.kktp}`],
+          [],
+          ['No.', 'NISN', 'Nama Siswa', 'L/P', ...this.dailyColumns]
+        ];
+
+        const sampleRows = [
+          [1, '0124169768', 'ABIZAR AL GIFARI', 'L', ...this.dailyColumns.map((_, i) => 85 + (i % 4))],
+          [2, '0121942654', 'AHMAD RIFALDY', 'L', ...this.dailyColumns.map((_, i) => 80 + (i % 3))],
+          [3, '0128391042', 'AIRA ADELIA', 'P', ...this.dailyColumns.map((_, i) => 88 + (i % 3))]
+        ];
+
+        const ws = XLSX.utils.aoa_to_sheet([...headerMeta, ...sampleRows]);
+        ws['!cols'] = [
+          { wch: 5 },
+          { wch: 15 },
+          { wch: 28 },
+          { wch: 6 },
+          ...this.dailyColumns.map(() => ({ wch: 10 }))
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Nilai_Harian');
+        XLSX.writeFile(wb, `Template_Nilai_Harian_${cfg.mapel.replace(/\s+/g, '_')}.xlsx`);
+        ToastUI.show('Template Excel Nilai Harian berhasil diunduh.', 'success');
+      },
+
+      downloadSasTemplate() {
+        if (typeof XLSX === 'undefined') {
+          ToastUI.show('Library Excel belum termuat.', 'error');
+          return;
+        }
+        const cfg = this.getConfig();
+        const headerMeta = [
+          ['DAFTAR NILAI SUMATIF AKHIR SEMESTER (SAS)'],
+          ['MATA PELAJARAN', `: ${cfg.mapel}`],
+          ['KELAS / ROMBEL', `: ${cfg.kelas}`],
+          [],
+          ['No.', 'NISN', 'Nama Siswa', 'L/P', 'SAS']
+        ];
+
+        const rowsSource = this.students.length > 0
+          ? this.students.map((s, i) => [i + 1, s.nisn || '', s.nama, s.gender || '', s.sas ?? 85])
+          : [
+              [1, '0124169768', 'ABIZAR AL GIFARI', 'L', 90],
+              [2, '0121942654', 'AHMAD RIFALDY', 'L', 82],
+              [3, '0128391042', 'AIRA ADELIA', 'P', 88]
+            ];
+
+        const ws = XLSX.utils.aoa_to_sheet([...headerMeta, ...rowsSource]);
+        ws['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 28 }, { wch: 6 }, { wch: 10 }];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Nilai_SAS');
+        XLSX.writeFile(wb, `Template_Nilai_SAS_${cfg.mapel.replace(/\s+/g, '_')}.xlsx`);
+        ToastUI.show('Template Excel Nilai SAS (berisi daftar siswa aktif) berhasil diunduh.', 'success');
+      },
+
+      buildExportRows() {
+        return this.students.map((s, idx) => {
+          const balance = this.analyzeBalance(s);
+          const tier = this.getGradeTier(balance.finalScore);
+          const avgDaily = s.dailyScores.length > 0
+            ? Math.round((s.dailyScores.reduce((a, b) => a + Number(b || 0), 0) / s.dailyScores.length) * 10) / 10
+            : 0;
+
+          const dynamicMap = {};
+          this.dailyColumns.forEach((colName, cIdx) => {
+            dynamicMap[colName] = s.dailyScores[cIdx] ?? 0;
+          });
+
+          return {
+            'No': idx + 1,
+            'NISN': s.nisn || '-',
+            'Nama Peserta Didik': s.nama,
+            'L/P': s.gender || '-',
+            'Target Rapor': s.targetRapor !== '' && s.targetRapor !== null ? s.targetRapor : '-',
+            ...dynamicMap,
+            'Rata-rata Harian': avgDaily,
+            'SAS': s.sas !== null && s.sas !== undefined ? s.sas : '-',
+            'Nilai Akhir': balance.finalScore,
+            'Predikat': `${tier.code} (${tier.label})`,
+            'Selisih Max-Min': balance.spread,
+            'Status Nilai': balance.isJomplang ? 'Jomplang' : 'Seimbang',
+            'Deskripsi Capaian Kompetensi Rapor': s.deskripsi
+          };
+        });
+      },
+
+      downloadExcel() {
+        if (typeof XLSX === 'undefined') {
+          ToastUI.show('Library Excel belum termuat.', 'error');
+          return;
+        }
+        if (this.students.length === 0) {
+          ToastUI.show('Tidak ada data siswa untuk diunduh.', 'warning');
+          return;
+        }
+
+        const cfg = this.getConfig();
+        const rows = this.buildExportRows();
+        const ws = XLSX.utils.json_to_sheet(rows);
+
+        ws['!cols'] = [
+          { wch: 5 },
+          { wch: 14 },
+          { wch: 28 },
+          { wch: 6 },
+          { wch: 13 },
+          ...this.dailyColumns.map(() => ({ wch: 8 })),
+          { wch: 16 },
+          { wch: 8 },
+          { wch: 12 },
+          { wch: 18 },
+          { wch: 15 },
+          { wch: 14 },
+          { wch: 68 }
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Nilai_Rapor');
+
+        const safeMapel = cfg.mapel.replace(/[^a-zA-Z0-9_-]+/g, '_');
+        const safeKelas = cfg.kelas.replace(/[^a-zA-Z0-9_-]+/g, '_');
+        XLSX.writeFile(wb, `Nilai_Deskripsi_Rapor_${safeMapel}_${safeKelas}.xlsx`);
+        ToastUI.show('File Excel (.xlsx) berhasil diunduh!', 'success');
+      },
+
+      downloadCSV() {
+        if (this.students.length === 0) {
+          ToastUI.show('Tidak ada data siswa untuk diunduh.', 'warning');
+          return;
+        }
+
+        const cfg = this.getConfig();
+        const rows = this.buildExportRows();
+        const headers = Object.keys(rows[0]);
+
+        const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+        const csvLines = [
+          headers.map(escapeCsv).join(','),
+          ...rows.map(row => headers.map(h => escapeCsv(row[h])).join(','))
+        ];
+
+        const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const safeMapel = cfg.mapel.replace(/[^a-zA-Z0-9_-]+/g, '_');
+        link.download = `Nilai_Deskripsi_Rapor_${safeMapel}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+
+        ToastUI.show('File CSV berhasil diunduh!', 'success');
+      },
+
+      async copyTableToClipboard() {
+        if (this.students.length === 0) {
+          ToastUI.show('Tidak ada data tabel untuk disalin.', 'warning');
+          return;
+        }
+
+        const rows = this.buildExportRows();
+        const headers = Object.keys(rows[0]);
+        const tsvText = [
+          headers.join('\t'),
+          ...rows.map(r => headers.map(h => String(r[h] ?? '').replace(/\s+/g, ' ').trim()).join('\t'))
+        ].join('\n');
+
+        try {
+          await navigator.clipboard.writeText(tsvText);
+          ToastUI.show('Tabel berhasil disalin! Silakan tempel (Ctrl+V) langsung ke Excel / Google Sheets.', 'success');
+        } catch (err) {
+          const tempArea = document.createElement('textarea');
+          tempArea.value = tsvText;
+          document.body.appendChild(tempArea);
+          tempArea.select();
+          document.execCommand('copy');
+          tempArea.remove();
+          ToastUI.show('Tabel berhasil disalin ke clipboard!', 'success');
+        }
+      }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      RaporApp.init();
+      document.addEventListener('click', (e) => {
+        const wrapper = document.getElementById('export-dropdown-wrapper');
+        if (wrapper && !wrapper.contains(e.target)) {
+          RaporApp.closeExportMenu();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          UploadPopupUI.close();
+          ModalUI.close();
+          RaporApp.closeExportMenu();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
