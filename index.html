@@ -457,6 +457,11 @@
               Rumus: (60% × Rata-rata Harian) + (40% × SAS)
             </span>
           </div>
+
+          <!-- Referensi Interval Predikat Rapor Digital Dinamis sesuai KKTP -->
+          <div id="kktp-interval-preview" class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-[11px]">
+            <!-- Diisi dinamis oleh JS sesuai nilai KKTP aktif -->
+          </div>
         </div>
 
         <!-- TAB 3: RUMUSAN MATERI TIAP KOLOM PENILAIAN (DINAMIS) -->
@@ -888,33 +893,46 @@
         this.onConfigChange();
       },
 
-      updateFormulaBadge() {
+       updateFormulaBadge() {
         const cfg = this.getConfig();
         const badge = document.getElementById('formula-preview-badge');
-        if (!badge) return;
+        if (badge) {
+          let formulaText = '';
+          if (cfg.formulaMode === 'weighted') {
+            formulaText = `(${cfg.weightHarian}% × Rata-rata Harian) + (${cfg.weightSas}% × SAS)`;
+          } else if (cfg.formulaMode === 'equal') {
+            formulaText = `Rata-rata Semua (${this.dailyColumns.length} Harian + SAS)`;
+          } else if (cfg.formulaMode === 'two_to_one') {
+            formulaText = `(2 × Rata-rata Harian + 1 × SAS) ÷ 3`;
+          } else {
+            formulaText = `100% Rata-rata Nilai Harian (${this.dailyColumns.length} Kolom)`;
+          }
 
-        let formulaText = '';
-        if (cfg.formulaMode === 'weighted') {
-          formulaText = `(${cfg.weightHarian}% × Rata-rata Harian) + (${cfg.weightSas}% × SAS)`;
-        } else if (cfg.formulaMode === 'equal') {
-          formulaText = `Rata-rata Semua (${this.dailyColumns.length} Harian + SAS)`;
-        } else if (cfg.formulaMode === 'two_to_one') {
-          formulaText = `(2 × Rata-rata Harian + 1 × SAS) ÷ 3`;
-        } else {
-          formulaText = `100% Rata-rata Nilai Harian (${this.dailyColumns.length} Kolom)`;
+          const roundLabels = {
+            round: 'Bulat Standar',
+            ceil: 'Bulat ke Atas',
+            floor: 'Bulat ke Bawah',
+            decimal1: '1 Desimal'
+          };
+
+          badge.textContent = `Rumus: ${formulaText} • ${roundLabels[cfg.rounding] || 'Bulat Standar'}`;
         }
 
-        const roundLabels = {
-          round: 'Bulat Standar',
-          ceil: 'Bulat ke Atas',
-          floor: 'Bulat ke Bawah',
-          decimal1: '1 Desimal'
-        };
-
-        badge.textContent = `Rumus: ${formulaText} • ${roundLabels[cfg.rounding] || 'Bulat Standar'}`;
+        const intervalBox = document.getElementById('kktp-interval-preview');
+        if (intervalBox) {
+          const iv = this.getKktpIntervals(cfg.kktp);
+          intervalBox.innerHTML = `
+            <span class="font-extrabold text-slate-700 mr-1">Acuan Interval Rapor Digital (KKTP ${iv.kktp}):</span>
+            <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-bold">Belum Tercapai: ${iv.belum.min}–${iv.belum.max}</span>
+            <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 font-bold">Cukup: ${iv.cukup.min}–${iv.cukup.max}</span>
+            <span class="px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-900 border border-cyan-200 font-bold">Baik: ${iv.baik.min}–${iv.baik.max}</span>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">Sangat Baik: ${iv.sangatBaik.min}–${iv.sangatBaik.max}</span>
+          `;
+        }
       },
 
       onConfigChange() {
+
         this.saveSettings();
         this.updateFormulaBadge();
         this.students.forEach(s => {
@@ -1219,20 +1237,51 @@
       },
 
       // =======================================================================
-      // ANALISIS KESEIMBANGAN (ANTI-JOMPLANG) & PREDIKAT
+      // ANALISIS KESEIMBANGAN (ANTI-JOMPLANG) & PREDIKAT INTERVAL DINAMIS
       // =======================================================================
+      /**
+       * Menghitung rentang predikat Rapor Digital secara dinamis berdasarkan KKTP/KKM:
+       * - KKM 70 -> 0-69 (Belum Tercapai), 70-79 (Cukup), 80-89 (Baik), 90-100 (Sangat Baik)
+       * - KKM 75 -> 0-74 (Belum Tercapai), 75-82 (Cukup), 83-91 (Baik), 92-100 (Sangat Baik)
+       */
+      getKktpIntervals(kktpRaw) {
+        const kktp = Math.min(95, Math.max(50, Math.round(Number(kktpRaw) || 70)));
+        const totalCount = 101 - kktp;
+        const baseLen = Math.floor(totalCount / 3);
+        const rem = totalCount % 3;
+
+        const cukupLen = baseLen;
+        const baikLen = baseLen + (rem === 2 ? 1 : 0);
+
+        const belumMax = kktp - 1;
+        const cukupMin = kktp;
+        const cukupMax = cukupMin + cukupLen - 1;
+        const baikMin = cukupMax + 1;
+        const baikMax = baikMin + baikLen - 1;
+        const sangatBaikMin = baikMax + 1;
+
+        return {
+          kktp,
+          belum: { min: 0, max: belumMax, label: 'Belum Tercapai' },
+          cukup: { min: cukupMin, max: cukupMax, label: 'Cukup' },
+          baik: { min: baikMin, max: baikMax, label: 'Baik' },
+          sangatBaik: { min: sangatBaikMin, max: 100, label: 'Sangat Baik' }
+        };
+      },
+
       getGradeTier(finalScore) {
         const { kktp } = this.getConfig();
-        if (finalScore >= 90) {
+        const iv = this.getKktpIntervals(kktp);
+        if (finalScore >= iv.sangatBaik.min) {
           return { code: 'A', label: 'Sangat Baik', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
         }
-        if (finalScore >= 80) {
+        if (finalScore >= iv.baik.min) {
           return { code: 'B', label: 'Baik', badgeClass: 'bg-cyan-100 text-cyan-900 border-cyan-200' };
         }
-        if (finalScore >= kktp) {
-          return { code: 'C', label: 'Cukup (Tuntas)', badgeClass: 'bg-amber-100 text-amber-900 border-amber-200' };
+        if (finalScore >= iv.cukup.min) {
+          return { code: 'C', label: 'Cukup', badgeClass: 'bg-amber-100 text-amber-900 border-amber-200' };
         }
-        return { code: 'D', label: 'Perlu Bimbingan', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200' };
+        return { code: 'D', label: 'Belum Tercapai', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200' };
       },
 
       analyzeBalance(student) {
@@ -1254,6 +1303,10 @@
           : 0;
         const isJomplang = spread > cfg.maxSpread || maxDiffFromRapor > maxAllowedDeviation;
 
+        const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined;
+        const targetNum = hasTarget ? Number(student.targetRapor) : finalScore;
+        const hasBelowKktp = (finalScore >= cfg.kktp || targetNum >= cfg.kktp) && minVal < cfg.kktp;
+
         return {
           minVal,
           maxVal,
@@ -1261,24 +1314,29 @@
           finalScore,
           hasSas,
           maxAllowedDeviation,
-          isJomplang
+          isJomplang,
+          hasBelowKktp
         };
       },
 
       /**
-       * Algoritma Pembuat Variasi Nilai Anti-Jomplang Dinamis (N Kolom + SAS):
-       * Menghasilkan nilai bervariasi alami di setiap kolom penilaian dengan selisih <= maxSpread
-       * serta presisi mengikuti Target Rapor & skema rumus aktif.
+       * Algoritma Pembuat Variasi Nilai Anti-Jomplang & Anti-Bawah-KKM (N Kolom + SAS):
+       * - Apabila Target Rapor >= KKTP/KKM, batas bawah nilai otomatis dikunci minimal >= KKTP
+       *   sehingga nilai terendah pun tetap tuntas dan deskripsi Rapor Digital tidak memunculkan
+       *   predikat "Belum Tercapai".
        */
       generateBalancedScores(targetRaw, includeSas = true) {
         const cfg = this.getConfig();
-        const target = this.clampScore(targetRaw, 75);
+        const target = this.clampScore(targetRaw, cfg.kktp);
         const colCount = this.dailyColumns.length;
         const maxSpread = cfg.maxSpread;
         const halfLow = Math.floor(maxSpread / 2);
         const halfHigh = Math.ceil(maxSpread / 2);
 
-        const lowBound = Math.max(0, target - halfLow);
+        // Kunci batas bawah minimal = KKTP apabila target rapor >= KKTP
+        const lowBound = target >= cfg.kktp
+          ? Math.max(cfg.kktp, target - halfLow)
+          : Math.max(0, target - halfLow);
         const highBound = Math.min(100, target + halfHigh);
 
         const wave = [1, -2, 2, -1, 1, -1, 2, -2];
@@ -1302,7 +1360,7 @@
           sas = Math.min(highBound, Math.max(lowBound, target + sasOffset));
         }
 
-        for (let iter = 0; iter < 24; iter++) {
+        for (let iter = 0; iter < 30; iter++) {
           const currentFinal = Math.round(this.computeFinalScore({ dailyScores, sas }));
           if (currentFinal === target) break;
 
@@ -1329,8 +1387,16 @@
         }
 
         if (colCount >= 2 && target > 1 && target < 99 && new Set(dailyScores).size === 1 && maxSpread >= 2) {
-          dailyScores[0] = Math.min(100, target + 1);
-          dailyScores[1] = Math.max(0, target - 1);
+          const upVal = Math.min(highBound, target + 1);
+          const downVal = Math.max(lowBound, target - 1);
+          if (upVal !== downVal) {
+            const backupDaily = [...dailyScores];
+            dailyScores[0] = upVal;
+            dailyScores[1] = downVal;
+            if (Math.round(this.computeFinalScore({ dailyScores, sas })) !== target) {
+              dailyScores = backupDaily;
+            }
+          }
         }
 
         return { dailyScores, sas };
@@ -1338,6 +1404,7 @@
 
       buildAlignedDescription(student) {
         const cfg = this.getConfig();
+        const iv = this.getKktpIntervals(cfg.kktp);
         const finalScore = this.computeFinalScore(student);
         const scores = (student.dailyScores || []).map(v => Number(v) || 0);
 
@@ -1352,29 +1419,42 @@
           minIdx = scores.length - 1;
         }
 
+        const maxScore = scores[maxIdx] ?? finalScore;
+        const minScore = scores[minIdx] ?? finalScore;
         const materiTertinggi = (this.tpDescriptions[maxIdx] || `kompetensi pada ${this.dailyColumns[maxIdx] || 'materi utama'}`).trim();
         const materiTerendah = (this.tpDescriptions[minIdx] || `kompetensi pada ${this.dailyColumns[minIdx] || 'materi lanjutan'}`).trim();
 
+        const getHighestPhrase = (score) => {
+          if (score >= iv.sangatBaik.min) return `Menunjukkan penguasaan yang sangat baik dalam ${materiTertinggi}`;
+          if (score >= iv.baik.min) return `Menunjukkan penguasaan yang baik dalam ${materiTertinggi}`;
+          if (score >= iv.cukup.min) return `Cukup menguasai dalam ${materiTertinggi}`;
+          return `Perlu bimbingan dan pendampingan dalam ${materiTertinggi}`;
+        };
+
         if (scores.length <= 1) {
-          if (finalScore >= 90) return `Menunjukkan penguasaan yang sangat baik dalam ${materiTertinggi}.`;
-          if (finalScore >= 80) return `Menunjukkan penguasaan yang baik dalam ${materiTertinggi}.`;
-          if (finalScore >= cfg.kktp) return `Cukup menguasai dalam ${materiTertinggi}, serta perlu terus berlatih secara mandiri.`;
-          return `Perlu bimbingan dan pendampingan intensif dalam ${materiTertinggi}.`;
+          return `${getHighestPhrase(maxScore)}.`;
         }
 
-        if (finalScore >= 90) {
-          return `Menunjukkan penguasaan yang sangat baik dalam ${materiTertinggi}, serta perlu mempertahankan ketelitian dan konsistensi dalam ${materiTerendah}.`;
+        // Jika nilai akhir di bawah KKTP
+        if (finalScore < cfg.kktp) {
+          return `Perlu bimbingan dan pendampingan intensif dalam ${materiTerendah}, serta terus berlatih untuk meningkatkan pemahaman dalam ${materiTertinggi}.`;
         }
 
-        if (finalScore >= 80) {
-          return `Menunjukkan penguasaan yang baik dalam ${materiTertinggi}, dan perlu penguatan lebih lanjut dalam ${materiTerendah}.`;
+        // Jika nilai akhir >= KKTP tetapi masih ada komponen nilai terendah di bawah KKTP
+        if (minScore < cfg.kktp) {
+          return `${getHighestPhrase(maxScore)}, namun perlu bimbingan dan pendampingan dalam ${materiTerendah}.`;
         }
 
-        if (finalScore >= cfg.kktp) {
-          return `Cukup menguasai dalam ${materiTertinggi}, namun perlu peningkatan pemahaman dan latihan mandiri dalam ${materiTerendah}.`;
+        // Seluruh nilai >= KKTP: narasi TP tertinggi + TP terendah tetap positif & selaras dengan predikat
+        if (minScore >= iv.sangatBaik.min) {
+          return `${getHighestPhrase(maxScore)}, serta perlu mempertahankan ketelitian dan konsistensi dalam ${materiTerendah}.`;
         }
 
-        return `Perlu bimbingan dan pendampingan intensif dalam ${materiTerendah}, serta terus berlatih untuk meningkatkan pemahaman dalam ${materiTertinggi}.`;
+        if (minScore >= iv.baik.min) {
+          return `${getHighestPhrase(maxScore)}, dan perlu terus mengoptimalkan pemahaman dalam ${materiTerendah}.`;
+        }
+
+        return `${getHighestPhrase(maxScore)}, serta perlu peningkatan latihan mandiri dalam ${materiTerendah}.`;
       },
 
       // =======================================================================
@@ -1631,16 +1711,18 @@
             const balance = this.analyzeBalance(student);
             const tier = this.getGradeTier(balance.finalScore);
 
-            totalFinal += balance.finalScore;
-            if (balance.isJomplang) {
+                        totalFinal += balance.finalScore;
+            if (balance.isJomplang || balance.hasBelowKktp) {
               jomplangCount++;
             } else {
               balancedCount++;
             }
 
             const isCellOutlier = (val) => {
-              if (!balance.isJomplang || val === null || val === undefined || val === '') return false;
+              if (val === null || val === undefined || val === '') return false;
               const num = Number(val);
+              if (balance.hasBelowKktp && num < cfg.kktp) return true;
+              if (!balance.isJomplang) return false;
               return Math.abs(num - balance.finalScore) > balance.maxAllowedDeviation ||
                 num === balance.maxVal ||
                 num === balance.minVal;
@@ -1650,9 +1732,13 @@
               ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200" title="Selisih tertinggi-terendah: ${balance.spread} poin">
                    Jomplang (Selisih ${balance.spread})
                  </span>`
-              : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Selisih tertinggi-terendah: ${balance.spread} poin">
-                   Seimbang (Selisih ${balance.spread})
-                 </span>`;
+              : balance.hasBelowKktp
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200" title="Terdapat nilai di bawah KKTP (${cfg.kktp}) sehingga deskripsi nilai terendah Rapor Digital akan tertulis Belum Tercapai">
+                     Ada Nilai &lt; ${cfg.kktp}
+                   </span>`
+                : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Selisih tertinggi-terendah: ${balance.spread} poin & semua nilai >= KKTP (${cfg.kktp})">
+                     Seimbang (Selisih ${balance.spread})
+                   </span>`;
 
             const hasTarget = student.targetRapor !== '' && student.targetRapor !== null && student.targetRapor !== undefined;
 
@@ -2395,13 +2481,14 @@
             'Rata-rata Harian': avgDaily,
             'SAS': s.sas !== null && s.sas !== undefined ? s.sas : '-',
             'Nilai Akhir': balance.finalScore,
-            'Predikat': `${tier.code} (${tier.label})`,
+        'Predikat': `${tier.code} (${tier.label})`,
             'Selisih Max-Min': balance.spread,
-            'Status Nilai': balance.isJomplang ? 'Jomplang' : 'Seimbang',
+            'Status Nilai': balance.isJomplang ? 'Jomplang' : (balance.hasBelowKktp ? `Ada Nilai < ${this.getConfig().kktp}` : 'Seimbang'),
             'Deskripsi Capaian Kompetensi Rapor': s.deskripsi
           };
         });
       },
+
 
       downloadExcel() {
         if (typeof XLSX === 'undefined') {
